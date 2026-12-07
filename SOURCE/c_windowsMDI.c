@@ -296,21 +296,7 @@ HB_FUNC( INITMDIWINDOW )
       Style = Style | WS_HSCROLL;
    }
 
-   hwnd = CreateWindowEx
-      (
-         ExStyle,
-         lpClassName,
-         lpWindowName,
-         Style,
-         hb_parni( 2 ),
-         hb_parni( 3 ),
-         hb_parni( 4 ),
-         hb_parni( 5 ),
-         ( HWND ) HB_PARNL( 13 ),
-         ( HMENU ) NULL,
-         GetInstance(),
-         NULL
-      );
+   hwnd = CreateWindowEx( ExStyle, lpClassName, lpWindowName, Style, hb_parni( 2 ), hb_parni( 3 ), hb_parni( 4 ), hb_parni( 5 ), ( HWND ) HB_PARNL( 13 ), ( HMENU ) NULL, GetInstance(), NULL );
 
    if( hwnd == NULL )
    {
@@ -356,7 +342,7 @@ HB_FUNC( INITMDICLIENTWINDOW )
          hwndparent,
          ( HMENU ) 0xCAC,
          GetInstance(),
-         ( LPSTR ) &ccs
+         ( LPSTR ) & ccs
       );
 
    ShowWindow( hwndMDIClient, SW_SHOW );
@@ -469,7 +455,7 @@ HB_FUNC( SIZECLIENTWINDOW )
    if( HB_PARNL( 2 ) )
    {
       GetWindowRect( ( HWND ) HB_PARNL( 2 ), &rc );
-      ScreenToClient( ( HWND ) HB_PARNL( 1 ), ( LPPOINT ) &rc.left );
+      ScreenToClient( ( HWND ) HB_PARNL( 1 ), ( LPPOINT ) & rc.left );
       rcClient.bottom = rc.top;
    }
 

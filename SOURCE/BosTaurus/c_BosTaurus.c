@@ -352,7 +352,11 @@ typedef enum GpStatus
 typedef void   GpBitmap;
 typedef void   GpGraphics;
 typedef void   GpImage;
+typedef void   GpBrush;
 typedef void   *DebugEventProc;
+typedef float  REAL;
+typedef INT    PixelFormat;
+#define PixelFormat32bppARGB  0x26200A
 
 typedef struct GdiplusStartupInput
 {
@@ -419,6 +423,18 @@ typedef GpStatus ( WINGDIPAPI *Func_GdipGetImageEncoders ) ( UINT, UINT, ImageCo
 typedef GpStatus ( WINGDIPAPI *Func_GdipSaveImageToFile ) ( GpImage *, GDIPCONST WCHAR *, GDIPCONST CLSID *, GDIPCONST EncoderParameters * );
 typedef GpStatus ( WINGDIPAPI *Func_GdipLoadImageFromStream ) ( IStream *, GpImage ** );
 
+// Additional GDI+ drawing functions (ProgressWheel antialiased painting)
+typedef GpStatus ( WINGDIPAPI *Func_GdipGetImageGraphicsContext ) ( GpImage *, GpGraphics ** );
+typedef GpStatus ( WINGDIPAPI *Func_GdipCreateBitmapFromScan0 ) ( INT, INT, INT, PixelFormat, BYTE *, GpBitmap ** );
+typedef GpStatus ( WINGDIPAPI *Func_GdipSetSmoothingMode ) ( GpGraphics *, INT );
+typedef GpStatus ( WINGDIPAPI *Func_GdipSetPixelOffsetMode ) ( GpGraphics *, INT );
+typedef GpStatus ( WINGDIPAPI *Func_GdipFillPie ) ( GpGraphics *, GpBrush *, REAL, REAL, REAL, REAL, REAL, REAL );
+typedef GpStatus ( WINGDIPAPI *Func_GdipFillEllipse ) ( GpGraphics *, GpBrush *, REAL, REAL, REAL, REAL );
+typedef GpStatus ( WINGDIPAPI *Func_GdipCreateSolidFill ) ( ARGB, GpBrush ** );
+typedef GpStatus ( WINGDIPAPI *Func_GdipDeleteBrush ) ( GpBrush * );
+typedef GpStatus ( WINGDIPAPI *Func_GdipDeleteGraphics ) ( GpGraphics * );
+typedef GpStatus ( WINGDIPAPI *Func_GdipDisposeImage ) ( GpImage * );
+
 // End GDIPLUS Definitions
 //
 // GDI Plus Functions
@@ -431,6 +447,19 @@ Func_GdipGetImageEncodersSize    GdipGetImageEncodersSize;
 Func_GdipGetImageEncoders        GdipGetImageEncoders;
 Func_GdipLoadImageFromStream     GdipLoadImageFromStream;
 Func_GdipSaveImageToFile         GdipSaveImageToFile;
+
+// Extra drawing function pointers
+Func_GdipCreateFromHDC           GdipCreateFromHDC;
+Func_GdipGetImageGraphicsContext GdipGetImageGraphicsContext;
+Func_GdipCreateBitmapFromScan0   GdipCreateBitmapFromScan0;
+Func_GdipSetSmoothingMode        GdipSetSmoothingMode;
+Func_GdipSetPixelOffsetMode      GdipSetPixelOffsetMode;
+Func_GdipFillPie                 GdipFillPie;
+Func_GdipFillEllipse             GdipFillEllipse;
+Func_GdipCreateSolidFill         GdipCreateSolidFill;
+Func_GdipDeleteBrush             GdipDeleteBrush;
+Func_GdipDeleteGraphics          GdipDeleteGraphics;
+Func_GdipDisposeImage            GdipDisposeImage;
 
 // Global Variables
 VOID                             *GdiPlusHandle = NULL;
@@ -458,6 +487,19 @@ BOOL bt_Load_GDIplus( void )
    GdipGetImageEncoders = ( Func_GdipGetImageEncoders ) wapi_GetProcAddress( GdiPlusHandle, "GdipGetImageEncoders" );
    GdipLoadImageFromStream = ( Func_GdipLoadImageFromStream ) wapi_GetProcAddress( GdiPlusHandle, "GdipLoadImageFromStream" );
    GdipSaveImageToFile = ( Func_GdipSaveImageToFile ) wapi_GetProcAddress( GdiPlusHandle, "GdipSaveImageToFile" );
+
+   // Extra drawing functions (ProgressWheel antialiased painting)
+   GdipCreateFromHDC           = ( Func_GdipCreateFromHDC )           wapi_GetProcAddress( GdiPlusHandle, "GdipCreateFromHDC" );
+   GdipGetImageGraphicsContext = ( Func_GdipGetImageGraphicsContext ) wapi_GetProcAddress( GdiPlusHandle, "GdipGetImageGraphicsContext" );
+   GdipCreateBitmapFromScan0   = ( Func_GdipCreateBitmapFromScan0 )   wapi_GetProcAddress( GdiPlusHandle, "GdipCreateBitmapFromScan0" );
+   GdipSetSmoothingMode        = ( Func_GdipSetSmoothingMode )        wapi_GetProcAddress( GdiPlusHandle, "GdipSetSmoothingMode" );
+   GdipSetPixelOffsetMode      = ( Func_GdipSetPixelOffsetMode )      wapi_GetProcAddress( GdiPlusHandle, "GdipSetPixelOffsetMode" );
+   GdipFillPie                 = ( Func_GdipFillPie )                 wapi_GetProcAddress( GdiPlusHandle, "GdipFillPie" );
+   GdipFillEllipse             = ( Func_GdipFillEllipse )             wapi_GetProcAddress( GdiPlusHandle, "GdipFillEllipse" );
+   GdipCreateSolidFill         = ( Func_GdipCreateSolidFill )         wapi_GetProcAddress( GdiPlusHandle, "GdipCreateSolidFill" );
+   GdipDeleteBrush             = ( Func_GdipDeleteBrush )             wapi_GetProcAddress( GdiPlusHandle, "GdipDeleteBrush" );
+   GdipDeleteGraphics          = ( Func_GdipDeleteGraphics )          wapi_GetProcAddress( GdiPlusHandle, "GdipDeleteGraphics" );
+   GdipDisposeImage            = ( Func_GdipDisposeImage )            wapi_GetProcAddress( GdiPlusHandle, "GdipDisposeImage" );
 
    if
    (
@@ -505,6 +547,19 @@ BOOL bt_Release_GDIplus( void )
       GdiPlusHandle = NULL;
       return TRUE;
    }
+}
+
+// Returns TRUE when the extra drawing functions required by ProgressWheel are available
+BOOL bt_Load_ExtraGdipDrawFunctions( void )
+{
+   if( GdiPlusHandle == NULL )
+      return FALSE;
+
+   return ( GdipCreateFromHDC != NULL &&
+            GdipFillPie != NULL &&
+            GdipCreateSolidFill != NULL &&
+            GdipDeleteBrush != NULL &&
+            GdipDeleteGraphics != NULL );
 }
 
 //*************************************************************************************************************
@@ -2909,13 +2964,13 @@ typedef struct
 #define BT_Kernel3x3Filter5 \
    { \
       1, 0, 0, 0, 0, 0, 0, 0, -1, 1, 128 \
-   }              // Emboss 135°
+   }              // Emboss 135ï¿½
 #define BT_Kernel3x3Filter6 \
    { \
       0, 1, 0, 0, 0, 0, 0, -1, 0, 2, 128 \
    } \
  \
-   // Emboss 90° 50%
+   // Emboss 90ï¿½ 50%
 bt_RGBCOLORBYTE bt_ConvolutionKernel3x3( bt_RGBCOLORBYTE *Y_previous, bt_RGBCOLORBYTE *Y_current, bt_RGBCOLORBYTE *Y_posterior, INT K[] )
 {
    bt_RGBCOLORBYTE   RGBcolor;
@@ -3131,7 +3186,7 @@ HB_FUNC( BT_BMP_FILTER3X3 )
 #define BT_BITMAP_REFLECT_VERTICAL     2
 #define BT_BITMAP_ROTATE               4
 
-// Angle (mode rotate) = 0 to 360º
+// Angle (mode rotate) = 0 to 360ï¿½
 // Color_Fill_Bk (mode rotate) = color to fill the empty spaces the background
 HB_FUNC( BT_BMP_TRANSFORM )
 {
@@ -3791,4 +3846,117 @@ HB_FUNC( BT_IMAGELISTEXTRACTICON )
    HICON       hIcon = ImageList_ExtractIcon( 0, himl, nIndex );
 
    hmg_ret_raw_HANDLE( hIcon );
+}
+
+// *************************************************************************************************
+// * Extra GDI+ Harbour wrappers (ProgressWheel antialiased painting)
+// *************************************************************************************************
+
+HB_FUNC( BT_LOAD_GDIPLUS )
+{
+   hb_retl( bt_Load_GDIplus() );
+}
+
+HB_FUNC( BT_LOAD_EXTRAGDIPDRAWFUNCTIONS )
+{
+   hb_retl( bt_Load_ExtraGdipDrawFunctions() );
+}
+
+HB_FUNC( GDIPCREATEFROMHDC )
+{
+   GpGraphics * pGraphics = NULL;
+   if( GdipCreateFromHDC )
+      GdipCreateFromHDC( hmg_par_raw_HDC( 1 ), &pGraphics );
+   hmg_ret_raw_HANDLE( pGraphics );
+}
+
+HB_FUNC( GDIPGETIMAGEGRAPHICSCONTEXT )
+{
+   GpGraphics * pGraphics = NULL;
+   if( GdipGetImageGraphicsContext )
+      GdipGetImageGraphicsContext( ( GpImage * ) hmg_par_raw_HANDLE( 1 ), &pGraphics );
+   hmg_ret_raw_HANDLE( pGraphics );
+}
+
+HB_FUNC( GDIPCREATEBITMAP )
+{
+   GpBitmap * pBitmap = NULL;
+   // PixelFormat32bppARGB = 0x26200A
+   if( GdipCreateBitmapFromScan0 )
+      GdipCreateBitmapFromScan0( hb_parni( 1 ), hb_parni( 2 ), 0, 0x26200A, NULL, &pBitmap );
+   hmg_ret_raw_HANDLE( pBitmap );
+}
+
+HB_FUNC( GDIPSETSMOOTHINGMODE )
+{
+   if( GdipSetSmoothingMode )
+      GdipSetSmoothingMode( ( GpGraphics * ) hmg_par_raw_HANDLE( 1 ), hb_parni( 2 ) );
+}
+
+HB_FUNC( GDIPSETPIXELOFFSETMODE )
+{
+   if( GdipSetPixelOffsetMode )
+      GdipSetPixelOffsetMode( ( GpGraphics * ) hmg_par_raw_HANDLE( 1 ), hb_parni( 2 ) );
+}
+
+#if defined( __BORLANDC__ )
+#pragma warn -sig   // disable "Conversion may lose significant digits"
+#endif
+
+HB_FUNC( GDIPFILLPIE )
+{
+   if( GdipFillPie )
+   {
+      GdipFillPie( ( GpGraphics * ) hmg_par_raw_HANDLE( 1 ),
+                   ( GpBrush * ) hmg_par_raw_HANDLE( 2 ),
+                   ( REAL ) hb_parnd( 3 ),
+                   ( REAL ) hb_parnd( 4 ),
+                   ( REAL ) hb_parnd( 5 ),
+                   ( REAL ) hb_parnd( 6 ),
+                   ( REAL ) hb_parnd( 7 ),
+                   ( REAL ) hb_parnd( 8 ) );
+   }
+}
+
+HB_FUNC( GDIPFILLELLIPSE )
+{
+   if( GdipFillEllipse )
+   {
+      GdipFillEllipse( ( GpGraphics * ) hmg_par_raw_HANDLE( 1 ),
+                       ( GpBrush * ) hmg_par_raw_HANDLE( 2 ),
+                       ( REAL ) hb_parnd( 3 ),
+                       ( REAL ) hb_parnd( 4 ),
+                       ( REAL ) hb_parnd( 5 ),
+                       ( REAL ) hb_parnd( 6 ) );
+   }
+}
+
+#if defined( __BORLANDC__ )
+#pragma warn +sig   // restore the warning
+#endif
+
+HB_FUNC( GDIPCREATESOLIDFILL )
+{
+   GpBrush * pBrush = NULL;
+   if( GdipCreateSolidFill )
+      GdipCreateSolidFill( ( ARGB ) hb_parnl( 1 ), &pBrush );
+   hmg_ret_raw_HANDLE( pBrush );
+}
+
+HB_FUNC( GDIPDELETEBRUSH )
+{
+   if( GdipDeleteBrush && HB_ISPOINTER( 1 ) )
+      GdipDeleteBrush( ( GpBrush * ) hmg_par_raw_HANDLE( 1 ) );
+}
+
+HB_FUNC( GDIPDELETEGRAPHICS )
+{
+   if( GdipDeleteGraphics && HB_ISPOINTER( 1 ) )
+      GdipDeleteGraphics( ( GpGraphics * ) hmg_par_raw_HANDLE( 1 ) );
+}
+
+HB_FUNC( BT_GDIPDISPOSEIMAGE )
+{
+   if( GdipDisposeImage && HB_ISPOINTER( 1 ) )
+      GdipDisposeImage( ( GpImage * ) hmg_par_raw_HANDLE( 1 ) );
 }

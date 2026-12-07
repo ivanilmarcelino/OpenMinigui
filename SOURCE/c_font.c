@@ -48,6 +48,10 @@
 #include <mgdefs.h>
 #include <windowsx.h>
 #include "hbapiitm.h"
+
+/* Per-monitor DPI (c_dpi.c): 0 = use desktop LOGPIXELSY */
+extern UINT HMG_DpiForFont( HWND h );
+
 #include "hbapierr.h"
 
 /* 
@@ -101,31 +105,23 @@ static BOOL _IsValidWindow( HWND hWnd )
    Reasoning: Point size in HMG is converted to logical units (pixels) using the device context 
    of the desktop to ensure consistent scaling across different DPI settings (MulDiv).
 */
-static HFONT _CreateFont( TCHAR *fontName, int size, int weight, DWORD italic, DWORD underline, DWORD strikeout, DWORD angle, DWORD charset )
+static HFONT _CreateFont( TCHAR *fontName, int size, int weight, DWORD italic, DWORD underline, DWORD strikeout, DWORD angle, DWORD charset, UINT dpi )
 {
-   HDC   hDC = GetDC( HWND_DESKTOP );
+   int logPixY;
 
-   // Convert point size to logical units based on vertical DPI
-   size = -MulDiv( size, GetDeviceCaps( hDC, LOGPIXELSY ), 72 );
-   ReleaseDC( HWND_DESKTOP, hDC );
+   if( dpi == 0 )
+   {
+      HDC hDC = GetDC( HWND_DESKTOP );
+      logPixY = GetDeviceCaps( hDC, LOGPIXELSY );
+      ReleaseDC( HWND_DESKTOP, hDC );
+   }
+   else
+      logPixY = ( int ) dpi;
 
-   return CreateFont
-      (
-         size,
-         0,
-         angle,
-         angle,
-         weight,
-         italic,
-         underline,
-         strikeout,
-         charset,
-         OUT_TT_PRECIS,
-         CLIP_DEFAULT_PRECIS,
-         DEFAULT_QUALITY,
-         FF_DONTCARE,
-         fontName
-      );
+   /* Convert point size to logical units for the target DPI (window or desktop) */
+   size = -( size * logPixY / 72 );  /* trunc toward 0; matches dpi unit test */
+
+   return CreateFont( size, 0, angle, angle, weight, italic, underline, strikeout, charset, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, FF_DONTCARE, fontName );
 }
 
 /*
@@ -135,7 +131,7 @@ static HFONT _CreateFont( TCHAR *fontName, int size, int weight, DWORD italic, D
 */
 HFONT PrepareFont( TCHAR *FontName, int FontSize, int Weight, DWORD Italic, DWORD Underline, DWORD StrikeOut, DWORD Angle, DWORD charset )
 {
-   return _CreateFont( FontName, FontSize, Weight, Italic, Underline, StrikeOut, Angle, charset );
+   return _CreateFont( FontName, FontSize, Weight, Italic, Underline, StrikeOut, Angle, charset, 0 );
 }
 
 /*
@@ -146,15 +142,14 @@ HFONT PrepareFont( TCHAR *FontName, int FontSize, int Weight, DWORD Italic, DWOR
    Reasoning: Centralizes the logic for parameter extraction and Unicode/Ansi conversion 
    before calling the GDI creation logic.
 */
-static HFONT _PrepareFontFromParams( int iName, int iSize, int weight, DWORD italic, DWORD underline, DWORD strikeout, DWORD angle, DWORD charset )
+static HFONT _PrepareFontFromParams( int iName, int iSize, int weight, DWORD italic, DWORD underline, DWORD strikeout, DWORD angle, DWORD charset, UINT dpi )
 {
 #ifdef UNICODE
-   // Convert Harbour's ANSI string to Wide for Unicode builds
    LPWSTR   pStr = AnsiToWide( hb_parc( iName ) );
-   HFONT    hFont = _CreateFont( ( TCHAR * ) pStr, hb_parni( iSize ), weight, italic, underline, strikeout, angle, charset );
+   HFONT    hFont = _CreateFont( ( TCHAR * ) pStr, hb_parni( iSize ), weight, italic, underline, strikeout, angle, charset, dpi );
    hb_xfree( pStr );
 #else
-   HFONT hFont = _CreateFont( ( TCHAR * ) hb_parc( iName ), hb_parni( iSize ), weight, italic, underline, strikeout, angle, charset );
+   HFONT hFont = _CreateFont( ( TCHAR * ) hb_parc( iName ), hb_parni( iSize ), weight, italic, underline, strikeout, angle, charset, dpi );
 #endif
    return hFont;
 }
@@ -183,7 +178,7 @@ HB_FUNC( INITFONT )
    DWORD angle = hb_parnl( 7 );
    DWORD charset = hb_parnldef( 8, DEFAULT_CHARSET );
 
-   HFONT hFont = _PrepareFontFromParams( 1, 2, weight, italic, underline, strikeout, angle, charset );
+   HFONT hFont = _PrepareFontFromParams( 1, 2, weight, italic, underline, strikeout, angle, charset, 0 );
 
    // Registering ensures HMG cleans up this GDI object when the application closes
    RegisterResource( hFont, "FONT" );
@@ -215,7 +210,7 @@ HB_FUNC( _SETFONT )
       DWORD angle = hb_parnl( 8 );
       DWORD charset = hb_parnldef( 9, DEFAULT_CHARSET );
 
-      HFONT hFont = _PrepareFontFromParams( 2, 3, weight, italic, underline, strikeout, angle, charset );
+      HFONT hFont = _PrepareFontFromParams( 2, 3, weight, italic, underline, strikeout, angle, charset, HMG_DpiForFont( hwnd ) );
 
       // Apply the font to the window using the standard Win32 WM_SETFONT message
       SetWindowFont( hwnd, hFont, TRUE );

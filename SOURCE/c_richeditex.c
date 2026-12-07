@@ -147,30 +147,10 @@ HB_FUNC( INITRICHEDITBOXEX )
 
    if( hRELib )
    {
-      hWndControl = CreateWindowEx
-         (
-            WS_EX_CLIENTEDGE,
-            ( LPCTSTR ) RICHEDIT_CLASS,
-            TEXT( "" ),
-            Style,
-            hb_parni( 3 ),
-            hb_parni( 4 ),
-            hb_parni( 5 ),
-            hb_parni( 6 ),
-            hWnd,
-            hMenu,
-            GetInstance(),
-            NULL
-         );
+      hWndControl = CreateWindowEx( WS_EX_CLIENTEDGE, ( LPCTSTR ) RICHEDIT_CLASS, TEXT( "" ), Style, hb_parni( 3 ), hb_parni( 4 ), hb_parni( 5 ), hb_parni( 6 ), hWnd, hMenu, GetInstance(), NULL );
 
       SendMessage( hWndControl, EM_LIMITTEXT, ( WPARAM ) hb_parni( 9 ), 0 );
-      SendMessage
-      (
-         hWndControl,
-         EM_SETEVENTMASK,
-         ( WPARAM ) 0,
-         ( LPARAM ) ENM_CHANGE | ENM_SELCHANGE | ENM_PROTECTED | ENM_SCROLL | ENM_LINK | ENM_KEYEVENTS | ENM_REQUESTRESIZE | ENM_MOUSEEVENTS
-      );
+      SendMessage( hWndControl, EM_SETEVENTMASK, ( WPARAM ) 0, ( LPARAM ) ENM_CHANGE | ENM_SELCHANGE | ENM_PROTECTED | ENM_SCROLL | ENM_LINK | ENM_KEYEVENTS | ENM_REQUESTRESIZE | ENM_MOUSEEVENTS );
       SendMessage( hWndControl, EM_SETTYPOGRAPHYOPTIONS, TO_ADVANCEDTYPOGRAPHY, TO_ADVANCEDTYPOGRAPHY );
       RegisterClipboardFormat( CF_RTF );
       RegisterClipboardFormat( CF_RETEXTOBJ );

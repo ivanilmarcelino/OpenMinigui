@@ -3120,6 +3120,7 @@ FUNCTION ReleaseAllWindows ()
    UnloadRichEditLib()
    UnloadRichEditExLib()
 
+   ButtonExGdipShutdown()
    GdiplusShutdown()
 
    FreeResources()

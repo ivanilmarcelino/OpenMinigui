@@ -84,94 +84,305 @@ extern HBITMAP    HMG_LoadPicture
 #ifdef UNICODE
 LPWSTR            AnsiToWide( LPCSTR );
 #endif
-
 HINSTANCE         GetInstance( void );
 HINSTANCE         GetResources( void );
 
 void              RegisterResource( HANDLE hResource, LPCSTR szType );
 void pascal       DelResource( HANDLE hResource );
 
-/* 
- * Static state variables for Toolbar Customization
- * These persist during the 'Customize' dialog session to allow 'Reset' functionality.
- */
-static LPTBBUTTON lpSaveButtons;                   // Stores original button state for restoration
-static int        nResetCount, buttonCount;        // Counters for button tracking
-static int        isInSizeMsg = 0;                 // Recursion guard for resizing logic
+/*--------------------------------------------------------------------*/
+/*  Icon / Alpha support                                              */
+/*--------------------------------------------------------------------*/
 
-/*
- * FUNCTION: INITTOOLBAR
- * Purpose: Initializes a standard Win32 Toolbar control.
- * 
- * Parameters:
- *   1: HWND   - Parent window handle.
- *   3: HMENU  - Control ID/Menu handle.
- *   6: INT    - Button Width.
- *   7: INT    - Button Height.
- *   10: BOOL  - Flat style (Office-like look).
- *   11: BOOL  - Bottom alignment (CCS_BOTTOM).
- *   12: BOOL  - List style (Text to the right of icons).
- *   13: BOOL  - No Parent Align (Manual positioning).
- *   14: BOOL  - Client Edge (3D border).
- *   15: BOOL  - Wrapable (Multi-line support).
- *   16: BOOL  - Adjustable (Allows user customization via Shift+Double Click).
- *
- * Returns: HWND of the created toolbar.
- */
+/* Check ICO before the Harbour toolbar code substitutes a dummy bitmap. */
+HB_FUNC( TOOLBARISICON )
+{
+   HICON icon = NULL;
+   if( hb_parclen( 1 ) > 0 )
+   {
+#ifndef UNICODE
+      const char * name = hb_parc( 1 );
+#else
+      LPWSTR name = AnsiToWide( hb_parc( 1 ) );
+#endif
+      icon = ( HICON ) LoadImage( GetResources(), name, IMAGE_ICON, 0, 0, LR_DEFAULTCOLOR );
+      if( !icon )
+         icon = ( HICON ) LoadImage( NULL, name, IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTCOLOR );
+#ifdef UNICODE
+      hb_xfree( name );
+#endif
+   }
+   hb_retl( icon != NULL );
+   if( icon ) DestroyIcon( icon );
+}
+
+/* Convert an HICON to an HBITMAP (used as fallback for TB_ADDBITMAP). */
+static HBITMAP ToolBarIconToBitmap( HICON icon )
+{
+   ICONINFO info;
+   BITMAP dimensions;
+   HDC screen, memory;
+   HBITMAP bitmap = NULL, previous;
+   int width, height;
+
+   if( !GetIconInfo( icon, &info ) )
+      return NULL;
+
+   if( GetObject( info.hbmColor ? info.hbmColor : info.hbmMask,
+                  sizeof( dimensions ), &dimensions ) )
+   {
+      width  = dimensions.bmWidth;
+      height = info.hbmColor ? dimensions.bmHeight : dimensions.bmHeight / 2;
+
+      screen = GetDC( NULL );
+      if( screen )
+      {
+         memory = CreateCompatibleDC( screen );
+         if( memory )
+         {
+            bitmap = CreateCompatibleBitmap( screen, width, height );
+            if( bitmap )
+            {
+               previous = ( HBITMAP ) SelectObject( memory, bitmap );
+               PatBlt( memory, 0, 0, width, height, BLACKNESS );
+               DrawIconEx( memory, 0, 0, icon, width, height, 0, NULL, DI_NORMAL );
+               SelectObject( memory, previous );
+            }
+            DeleteDC( memory );
+         }
+         ReleaseDC( NULL, screen );
+      }
+   }
+
+   if( info.hbmColor ) DeleteObject( info.hbmColor );
+   if( info.hbmMask )  DeleteObject( info.hbmMask );
+
+   return bitmap;
+}
+
+/* Try to load an icon first; fall back to the classic HMG bitmap loader. */
+static HBITMAP ToolBarLoadPicture( const char * name, int width, int height,
+                                  HWND hwnd, int scale, int transparent,
+                                  long background, int adjust, HB_BOOL alpha,
+                                  int alphaConstant )
+{
+   HBITMAP bitmap;
+   HICON   icon;
+#ifndef UNICODE
+   const char * iconName = name;
+#else
+   LPWSTR iconName;
+#endif
+
+   if( !name || !*name )
+      return NULL;
+
+#ifdef UNICODE
+   iconName = AnsiToWide( name );
+#endif
+
+   icon = ( HICON ) LoadImage( GetResources(), iconName, IMAGE_ICON,
+                               width > 0 ? width : 0, height > 0 ? height : 0,
+                               LR_DEFAULTCOLOR );
+   if( !icon )
+      icon = ( HICON ) LoadImage( NULL, iconName, IMAGE_ICON,
+                                  width > 0 ? width : 0, height > 0 ? height : 0,
+                                  LR_LOADFROMFILE | LR_DEFAULTCOLOR );
+#ifdef UNICODE
+   hb_xfree( iconName );
+#endif
+
+   if( !icon )
+      return HMG_LoadPicture( name, width, height, hwnd, scale, transparent,
+                              background, adjust, alpha, alphaConstant );
+
+   bitmap = ToolBarIconToBitmap( icon );
+   DestroyIcon( icon );
+   return bitmap;
+}
+
+/* Property names for per-toolbar icon size and owned alpha imagelist. */
+#define TOOLBAR_ALPHA_LIST   TEXT( "MiniGUI.ToolBarEx.AlphaList" )
+#define TOOLBAR_ICON_WIDTH   TEXT( "MiniGUI.ToolBarEx.IconWidth" )
+#define TOOLBAR_ICON_HEIGHT  TEXT( "MiniGUI.ToolBarEx.IconHeight" )
+
+/* Runtime helper – still available for advanced use before any button is added. */
+HB_FUNC( TOOLBAREX_SETICONSIZE )
+{
+   HWND hwnd   = hmg_par_raw_HWND( 1 );
+   int  width  = hb_parni( 2 );
+   int  height = hb_parni( 3 );
+
+   if( IsWindow( hwnd ) && width > 0 && height > 0 &&
+       SendMessage( hwnd, TB_BUTTONCOUNT, 0, 0 ) == 0 )
+   {
+      BOOL ok = SetProp( hwnd, TOOLBAR_ICON_WIDTH, ( HANDLE ) ( UINT_PTR ) width );
+      if( ok && SetProp( hwnd, TOOLBAR_ICON_HEIGHT, ( HANDLE ) ( UINT_PTR ) height ) )
+      {
+         hb_retl( HB_TRUE );
+         return;
+      }
+      RemoveProp( hwnd, TOOLBAR_ICON_WIDTH );
+   }
+   hb_retl( HB_FALSE );
+}
+
+static HICON ToolBarLoadIcon( const char * name, int width, int height )
+{
+   HICON icon;
+#ifndef UNICODE
+   const char * nativeName = name;
+#else
+   LPWSTR nativeName;
+#endif
+
+   if( !name || !*name )
+      return NULL;
+
+#ifdef UNICODE
+   nativeName = AnsiToWide( name );
+#endif
+
+   icon = ( HICON ) LoadImage( GetResources(), nativeName, IMAGE_ICON,
+                              width > 0 ? width : 0, height > 0 ? height : 0,
+                              LR_DEFAULTCOLOR );
+   if( !icon )
+      icon = ( HICON ) LoadImage( NULL, nativeName, IMAGE_ICON,
+                                  width > 0 ? width : 0, height > 0 ? height : 0,
+                                  LR_LOADFROMFILE | LR_DEFAULTCOLOR );
+#ifdef UNICODE
+   hb_xfree( nativeName );
+#endif
+   return icon;
+}
+
+/* Subclass that destroys the owned alpha imagelist when the toolbar is destroyed. */
+static LRESULT CALLBACK ToolBarAlphaSubclass( HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
+                                               UINT_PTR id, DWORD_PTR data )
+{
+   if( msg == WM_NCDESTROY )
+   {
+      HIMAGELIST owned = ( HIMAGELIST ) RemoveProp( hwnd, TOOLBAR_ALPHA_LIST );
+      LRESULT result;
+
+      RemoveWindowSubclass( hwnd, ToolBarAlphaSubclass, id );
+      result = DefSubclassProc( hwnd, msg, wp, lp );
+
+      if( owned )
+         ImageList_Destroy( owned );
+
+      RemoveProp( hwnd, TOOLBAR_ICON_WIDTH );
+      RemoveProp( hwnd, TOOLBAR_ICON_HEIGHT );
+
+      return result;
+   }
+
+   HB_SYMBOL_UNUSED( data );
+   return DefSubclassProc( hwnd, msg, wp, lp );
+}
+
+/* Add an icon to an owned 32-bit imagelist (creates the list on first use). */
+static int ToolBarAddAlphaIcon( HWND hwnd, HICON icon, int width, int height )
+{
+   HIMAGELIST list = ( HIMAGELIST ) GetProp( hwnd, TOOLBAR_ALPHA_LIST );
+   HIMAGELIST old  = ( HIMAGELIST ) SendMessage( hwnd, TB_GETIMAGELIST, 0, 0 );
+
+   if( list && list != old )
+      return -1;   /* application replaced the list */
+
+   if( !list )
+   {
+      int i, count = old ? ImageList_GetImageCount( old ) : 0;
+
+      if( old )
+         ImageList_GetIconSize( old, &width, &height );
+
+      if( width <= 0 || height <= 0 )
+         return -1;
+
+      list = ImageList_Create( width, height, ILC_COLOR32 | ILC_MASK, count + 1, 8 );
+      if( !list )
+         return -1;
+
+      for( i = 0; i < count; ++i )
+      {
+         HICON previous = ImageList_GetIcon( old, i, ILD_TRANSPARENT );
+         if( !previous || ImageList_AddIcon( list, previous ) < 0 )
+         {
+            if( previous ) DestroyIcon( previous );
+            ImageList_Destroy( list );
+            return -1;
+         }
+         DestroyIcon( previous );
+      }
+
+      if( !SetWindowSubclass( hwnd, ToolBarAlphaSubclass, 1, 0 ) )
+      {
+         ImageList_Destroy( list );
+         return -1;
+      }
+
+      if( !SetProp( hwnd, TOOLBAR_ALPHA_LIST, ( HANDLE ) list ) )
+      {
+         RemoveWindowSubclass( hwnd, ToolBarAlphaSubclass, 1 );
+         ImageList_Destroy( list );
+         return -1;
+      }
+
+      SendMessage( hwnd, TB_SETIMAGELIST, 0, ( LPARAM ) list );
+   }
+
+   return ImageList_AddIcon( list, icon );
+}
+
+/*--------------------------------------------------------------------*/
+/*  Static state for toolbar customization                            */
+/*--------------------------------------------------------------------*/
+static LPTBBUTTON lpSaveButtons;
+static int        nResetCount, buttonCount;
+static int        isInSizeMsg = 0;
+
+/*--------------------------------------------------------------------*/
+/*  INITTOOLBAR                                                       */
+/*--------------------------------------------------------------------*/
 HB_FUNC( INITTOOLBAR )
 {
    HWND  hwndTB;
-
-   // Default styles: Child window, visible, supports tooltips
-   DWORD Style = WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | TBSTYLE_TOOLTIPS;
+   DWORD Style   = WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | TBSTYLE_TOOLTIPS;
    DWORD ExStyle = 0;
-
-   // Enable dropdown arrows by default for buttons that support them
    DWORD TbExStyle = TBSTYLE_EX_DRAWDDARROWS;
 
    if( hb_parl( 14 ) )
-   {
       ExStyle |= WS_EX_CLIENTEDGE;
-   }
 
    if( hb_parl( 10 ) )
-   {
       Style |= TBSTYLE_FLAT;
-   }
 
    if( hb_parl( 11 ) )
-   {
       Style |= CCS_BOTTOM;
-   }
 
    if( hb_parl( 12 ) )
-   {
       Style |= TBSTYLE_LIST;
-   }
 
    if( hb_parl( 13 ) )
-   {
-      // CCS_NOPARENTALIGN prevents the toolbar from snapping to the top/bottom of the parent
       Style |= CCS_NOPARENTALIGN | CCS_NODIVIDER | CCS_NORESIZE;
-   }
 
    if( hb_parl( 15 ) )
-   {
       Style |= TBSTYLE_WRAPABLE;
-   }
 
    if( hb_parl( 16 ) )
-   {
       Style |= CCS_ADJUSTABLE;
-   }
 
-   hwndTB = CreateWindowEx( ExStyle, TOOLBARCLASSNAME, NULL, Style, 0, 0, 0, 0, hmg_par_raw_HWND( 1 ), hmg_par_raw_HMENU( 3 ), GetInstance(), NULL );
+   hwndTB = CreateWindowEx( ExStyle, TOOLBARCLASSNAME, NULL, Style,
+                            0, 0, 0, 0,
+                            hmg_par_raw_HWND( 1 ), hmg_par_raw_HMENU( 3 ),
+                            GetInstance(), NULL );
 
-   // Explicitly set sizes if provided, otherwise Windows defaults are used
    if( hb_parni( 6 ) && hb_parni( 7 ) )
    {
       SendMessage( hwndTB, TB_SETBUTTONSIZE, hb_parni( 6 ), hb_parni( 7 ) );
-      SendMessage( hwndTB, TB_SETBITMAPSIZE, 0, ( LPARAM ) MAKELONG( hb_parni( 6 ), hb_parni( 7 ) ) );
+      SendMessage( hwndTB, TB_SETBITMAPSIZE, 0,
+                   ( LPARAM ) MAKELONG( hb_parni( 6 ), hb_parni( 7 ) ) );
    }
 
    SendMessage( hwndTB, TB_SETEXTENDEDSTYLE, 0, ( LPARAM ) TbExStyle );
@@ -179,22 +390,15 @@ HB_FUNC( INITTOOLBAR )
    hmg_ret_raw_HWND( hwndTB );
 }
 
-/*
- * FUNCTION: INITTOOLBUTTON
- * Purpose: Adds a button to an existing toolbar.
- * 
- * Logic:
- *   1. Loads the image via HMG_LoadPicture.
- *   2. Adds the bitmap to the toolbar's internal image list.
- *   3. Configures the TBBUTTON structure with styles (Check, Group, Dropdown).
- *   4. Appends the button to the control.
- */
+/*--------------------------------------------------------------------*/
+/*  INITTOOLBUTTON                                                    */
+/*--------------------------------------------------------------------*/
 HB_FUNC( INITTOOLBUTTON )
 {
    HWND        hwndTB = hmg_par_raw_HWND( 1 );
    HBITMAP     himage = NULL;
    TBADDBITMAP tbab;
-   TBBUTTON    tbb[NUM_TOOLBAR_BUTTONS];
+   TBBUTTON    tbb[ NUM_TOOLBAR_BUTTONS ];
    int         nBtn = 0, nPoz;
    int         Style = TBSTYLE_BUTTON;
 #ifndef UNICODE
@@ -202,30 +406,28 @@ HB_FUNC( INITTOOLBUTTON )
 #else
    LPWSTR      lpText;
 #endif
+
    memset( tbb, 0, sizeof( tbb ) );
 
-   // Handle image loading and scaling
    if( hb_parclen( 8 ) > 0 )
    {
-      // Calculate internal padding to ensure the image fits within the button borders
       DWORD tSize = ( DWORD ) SendMessage( hwndTB, TB_GETPADDING, 0, 0 );
       int   px = LOWORD( tSize ), py = HIWORD( tSize );
       int   ix = hb_parl( 16 ) ? hb_parni( 6 ) - px : -1;
       int   iy = hb_parl( 16 ) ? hb_parni( 7 ) - py : -1;
 
-      himage = ( HBITMAP ) HMG_LoadPicture( hb_parc( 8 ), ix, iy, hwndTB, 1, hb_parl( 9 ) ? 0 : 1, -1, hb_parl( 16 ) ? 1 : 0, HB_FALSE, 255 );
+      himage = ( HBITMAP ) ToolBarLoadPicture( hb_parc( 8 ), ix, iy, hwndTB,
+                                               1, hb_parl( 9 ) ? 0 : 1, -1,
+                                               hb_parl( 16 ) ? 1 : 0, HB_FALSE, 255 );
    }
 
    if( hb_parl( 11 ) )
-   {
       Style |= TBSTYLE_AUTOSIZE;
-   }
 
    tbab.hInst = NULL;
-   tbab.nID = ( UINT_PTR ) himage;
+   tbab.nID   = ( UINT_PTR ) himage;
 
-   // TB_ADDBITMAP returns the index of the first new image in the internal list
-   nPoz = ( int ) SendMessage( hwndTB, TB_ADDBITMAP, 1, ( LPARAM ) & tbab );
+   nPoz = ( int ) SendMessage( hwndTB, TB_ADDBITMAP, 1, ( LPARAM ) &tbab );
 
    if( hb_parclen( 2 ) > 0 )
    {
@@ -234,46 +436,27 @@ HB_FUNC( INITTOOLBUTTON )
 #else
       lpText = AnsiToWide( ( char * ) hb_parc( 2 ) );
 #endif
-
-      // TB_ADDSTRING adds the caption to the toolbar's string pool
-      tbb[nBtn].iString = ( int ) SendMessage( hwndTB, TB_ADDSTRING, 0, ( LPARAM ) lpText );
+      tbb[ nBtn ].iString = ( int ) SendMessage( hwndTB, TB_ADDSTRING, 0, ( LPARAM ) lpText );
 #ifdef UNICODE
       hb_xfree( lpText );
 #endif
    }
 
-   // Map HMG logical flags to Win32 Button Styles
-   if( hb_parl( 12 ) )
-   {
-      Style |= BTNS_CHECK;
-   }
+   if( hb_parl( 12 ) ) Style |= BTNS_CHECK;
+   if( hb_parl( 13 ) ) Style |= BTNS_GROUP;
+   if( hb_parl( 14 ) ) Style |= BTNS_DROPDOWN;
+   if( hb_parl( 15 ) ) Style |= BTNS_WHOLEDROPDOWN;
 
-   if( hb_parl( 13 ) )
-   {
-      Style |= BTNS_GROUP;
-   }
-
-   if( hb_parl( 14 ) )
-   {
-      Style |= BTNS_DROPDOWN;
-   }
-
-   if( hb_parl( 15 ) )
-   {
-      Style |= BTNS_WHOLEDROPDOWN;
-   }
-
-   tbb[nBtn].iBitmap = nPoz;
-   tbb[nBtn].idCommand = hb_parni( 3 );
-   tbb[nBtn].fsState = TBSTATE_ENABLED;
-   tbb[nBtn].fsStyle = ( BYTE ) Style;
+   tbb[ nBtn ].iBitmap   = nPoz;
+   tbb[ nBtn ].idCommand = hb_parni( 3 );
+   tbb[ nBtn ].fsState   = TBSTATE_ENABLED;
+   tbb[ nBtn ].fsStyle   = ( BYTE ) Style;
    nBtn++;
 
-   // Handle optional separator following the button
    if( hb_parl( 10 ) )
    {
-      tbb[nBtn].fsState = 0;
-      tbb[nBtn].fsStyle = TBSTYLE_SEP;
+      tbb[ nBtn ].fsState = 0;
+      tbb[ nBtn ].fsStyle = TBSTYLE_SEP;
       nBtn++;
    }
 
@@ -284,11 +467,9 @@ HB_FUNC( INITTOOLBUTTON )
    hmg_ret_raw_HANDLE( himage );
 }
 
-/*
- * FUNCTION: WidestBtn
- * Purpose: Internal helper to measure text dimensions using the system icon font.
- * Used to calculate auto-sizing for buttons with text.
- */
+/*--------------------------------------------------------------------*/
+/*  WidestBtn – measure text with the system icon-title font          */
+/*--------------------------------------------------------------------*/
 LONG WidestBtn( LPCTSTR pszStr, HWND hwnd )
 {
    SIZE     sz;
@@ -301,9 +482,8 @@ LONG WidestBtn( LPCTSTR pszStr, HWND hwnd )
    LPCWSTR  lpString = AnsiToWide( ( char * ) pszStr );
 #endif
 
-   // Retrieve the standard font used for icon titles in Windows
    SystemParametersInfo( SPI_GETICONTITLELOGFONT, sizeof( LOGFONT ), &lf, 0 );
-   hdc = GetDC( hwnd );
+   hdc   = GetDC( hwnd );
    hFont = CreateFontIndirect( &lf );
    SelectObject( hdc, hFont );
    GetTextExtentPoint32( hdc, lpString, ( int ) lstrlen( lpString ), &sz );
@@ -315,117 +495,92 @@ LONG WidestBtn( LPCTSTR pszStr, HWND hwnd )
    return MAKELONG( sz.cx, sz.cy );
 }
 
-/*
- * FUNCTION: INITTOOLBAREX
- * Purpose: Extended Toolbar initialization.
- * Supports TBSTYLE_EX_MIXEDBUTTONS which allows some buttons to have text 
- * while others only show icons, optimizing space.
- */
+/*--------------------------------------------------------------------*/
+/*  INITTOOLBAREX                                                     */
+/*  Now accepts optional ICONSIZE (params 18 = width, 19 = height)    */
+/*--------------------------------------------------------------------*/
 HB_FUNC( INITTOOLBAREX )
 {
    HWND                 hwndTB;
-   DWORD                Style = WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | TBSTYLE_TOOLTIPS;
-   DWORD                ExStyle = 0;
+   DWORD                Style     = WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | TBSTYLE_TOOLTIPS;
+   DWORD                ExStyle   = 0;
    DWORD                TbExStyle = TBSTYLE_EX_DRAWDDARROWS;
    INITCOMMONCONTROLSEX icex;
 
    icex.dwSize = sizeof( INITCOMMONCONTROLSEX );
-   icex.dwICC = ICC_BAR_CLASSES;
+   icex.dwICC  = ICC_BAR_CLASSES;
    InitCommonControlsEx( &icex );
 
    if( hb_parl( 14 ) )
-   {
       ExStyle |= WS_EX_CLIENTEDGE;
-   }
    else
-   {
-      // Hide buttons that don't fit in the current width
       TbExStyle |= TBSTYLE_EX_HIDECLIPPEDBUTTONS;
-   }
 
-   if( hb_parl( 10 ) )
-   {
-      Style |= TBSTYLE_FLAT;
-   }
+   if( hb_parl( 10 ) ) Style |= TBSTYLE_FLAT;
+   if( hb_parl( 11 ) ) Style |= CCS_BOTTOM;
+   if( hb_parl( 12 ) ) Style |= TBSTYLE_LIST;
+   if( hb_parl( 13 ) ) Style |= CCS_NOPARENTALIGN | CCS_NODIVIDER | CCS_NORESIZE;
+   if( hb_parl( 15 ) ) TbExStyle |= TBSTYLE_EX_MIXEDBUTTONS;
+   if( hb_parl( 16 ) ) Style |= TBSTYLE_WRAPABLE;
+   if( hb_parl( 17 ) ) Style |= CCS_ADJUSTABLE;
 
-   if( hb_parl( 11 ) )
-   {
-      Style |= CCS_BOTTOM;
-   }
-
-   if( hb_parl( 12 ) )
-   {
-      Style |= TBSTYLE_LIST;
-   }
-
-   if( hb_parl( 13 ) )
-   {
-      Style |= CCS_NOPARENTALIGN | CCS_NODIVIDER | CCS_NORESIZE;
-   }
-
-   if( hb_parl( 15 ) )
-   {
-      // Mixed buttons allow text/no-text variation
-      TbExStyle |= TBSTYLE_EX_MIXEDBUTTONS;
-   }
-
-   if( hb_parl( 16 ) )
-   {
-      Style |= TBSTYLE_WRAPABLE;
-   }
-
-   if( hb_parl( 17 ) )
-   {
-      Style |= CCS_ADJUSTABLE;
-   }
-
-   hwndTB = CreateWindowEx( ExStyle, TOOLBARCLASSNAME, NULL, Style, 0, 0, 0, 0, hmg_par_raw_HWND( 1 ), hmg_par_raw_HMENU( 3 ), GetInstance(), NULL );
+   hwndTB = CreateWindowEx( ExStyle, TOOLBARCLASSNAME, NULL, Style,
+                            0, 0, 0, 0,
+                            hmg_par_raw_HWND( 1 ), hmg_par_raw_HMENU( 3 ),
+                            GetInstance(), NULL );
 
    if( hb_parni( 6 ) && hb_parni( 7 ) )
    {
       DWORD nPadd = ( DWORD ) SendMessage( hwndTB, TB_GETPADDING, 0, 0 );
 
       SendMessage( hwndTB, TB_SETBUTTONSIZE, hb_parni( 6 ), hb_parni( 7 ) );
-
-      // Adjust bitmap size to account for padding
-      SendMessage( hwndTB, TB_SETBITMAPSIZE, 0, ( LPARAM ) MAKELONG( hb_parni( 6 ) - LOWORD( nPadd ), hb_parni( 7 ) - HIWORD( nPadd ) ) );
+      SendMessage( hwndTB, TB_SETBITMAPSIZE, 0,
+                   ( LPARAM ) MAKELONG( hb_parni( 6 ) - LOWORD( nPadd ),
+                                        hb_parni( 7 ) - HIWORD( nPadd ) ) );
    }
 
-   SendMessage( hwndTB, TB_SETBUTTONWIDTH, 0, ( LPARAM ) MAKELONG( hb_parni( 6 ), hb_parni( 6 ) ) );
+   SendMessage( hwndTB, TB_SETBUTTONWIDTH, 0,
+                ( LPARAM ) MAKELONG( hb_parni( 6 ), hb_parni( 6 ) ) );
    SendMessage( hwndTB, TB_SETEXTENDEDSTYLE, 0, ( LPARAM ) TbExStyle );
+
+   /* ICONSIZE supplied at DEFINE time (params 18 & 19) */
+   if( hb_parni( 18 ) > 0 && hb_parni( 19 ) > 0 )
+   {
+      SetProp( hwndTB, TOOLBAR_ICON_WIDTH,  ( HANDLE ) ( UINT_PTR ) hb_parni( 18 ) );
+      SetProp( hwndTB, TOOLBAR_ICON_HEIGHT, ( HANDLE ) ( UINT_PTR ) hb_parni( 19 ) );
+   }
+
    hmg_ret_raw_HWND( hwndTB );
 }
 
-/*
- * FUNCTION: INITTOOLBUTTONEX
- * Purpose: Extended button initialization with support for system image lists 
- * and advanced text alignment.
- */
+/*--------------------------------------------------------------------*/
+/*  INITTOOLBUTTONEX                                                  */
+/*--------------------------------------------------------------------*/
 HB_FUNC( INITTOOLBUTTONEX )
 {
    HWND           hwndTB = hmg_par_raw_HWND( 1 );
    HBITMAP        himage = NULL;
-   BITMAP         bm;
+   HICON          alphaIcon = NULL;
+   BITMAP         bm = { 0 };
    TBADDBITMAP    tbab;
-   TBBUTTON       tbb[NUM_TOOLBAR_BUTTONS];
+   TBBUTTON       tbb[ NUM_TOOLBAR_BUTTONS ];
    TBBUTTON       lpBtn;
    DWORD          tSize, TbStyle;
    int            nBtn = 0, nPoz, xBtn, Style = TBSTYLE_BUTTON;
    int            ix = 0, iy = 0, px, py, tmax = 0, i;
-   TCHAR          cBuff[255] = { 0 };
+   int            iconWidth, iconHeight;
+   TCHAR          cBuff[ 255 ] = { 0 };
 #ifndef UNICODE
    LPCSTR         lpText;
 #else
    LPWSTR         lpText;
 #endif
-   OSVERSIONINFO  osvi;
 
    memset( tbb, 0, sizeof( tbb ) );
 
    TbStyle = ( DWORD ) SendMessage( hwndTB, TB_GETSTYLE, 0, 0 );
-   xBtn = ( int ) SendMessage( hwndTB, TB_BUTTONCOUNT, 0, 0 );
+   xBtn    = ( int ) SendMessage( hwndTB, TB_BUTTONCOUNT, 0, 0 );
 
-   // Handle text and calculate vertical space for multi-line or text-under-icon styles
    if( hb_parclen( 2 ) > 0 )
    {
 #ifndef UNICODE
@@ -433,24 +588,21 @@ HB_FUNC( INITTOOLBUTTONEX )
 #else
       lpText = AnsiToWide( ( char * ) hb_parc( 2 ) );
 #endif
-      tbb[nBtn].iString = ( int ) SendMessage( hwndTB, TB_ADDSTRING, 0, ( LPARAM ) lpText );
+      tbb[ nBtn ].iString = ( int ) SendMessage( hwndTB, TB_ADDSTRING, 0, ( LPARAM ) lpText );
       Style |= BTNS_SHOWTEXT;
 #ifdef UNICODE
       hb_xfree( lpText );
 #endif
       tSize = WidestBtn( ( LPCTSTR ) hb_parc( 2 ), hwndTB );
-      tmax = HIWORD( tSize );
+      tmax  = HIWORD( tSize );
 
-      // Iterate existing buttons to find the tallest text to maintain uniformity
       for( i = 0; i < xBtn; i++ )
       {
-         SendMessage( hwndTB, TB_GETBUTTON, i, ( LPARAM ) & lpBtn );
+         SendMessage( hwndTB, TB_GETBUTTON, i, ( LPARAM ) &lpBtn );
          SendMessage( hwndTB, TB_GETBUTTONTEXT, lpBtn.idCommand, ( LPARAM ) cBuff );
          tSize = WidestBtn( cBuff, hwndTB );
          if( tmax < HIWORD( tSize ) )
-         {
             tmax = HIWORD( tSize );
-         }
       }
    }
 
@@ -466,49 +618,45 @@ HB_FUNC( INITTOOLBUTTONEX )
 
    if( HB_ISCHAR( 8 ) )
    {
-      himage = ( HBITMAP ) HMG_LoadPicture( hb_parc( 8 ), hb_parl( 16 ) ? ix : -1, hb_parl( 16 ) ? iy : -1, hwndTB, 1, hb_parl( 9 ) ? 0 : 1, -1, hb_parl( 16 ) ? 1 : 0, HB_FALSE, 255 );
+      iconWidth  = ( int ) ( UINT_PTR ) GetProp( hwndTB, TOOLBAR_ICON_WIDTH );
+      iconHeight = ( int ) ( UINT_PTR ) GetProp( hwndTB, TOOLBAR_ICON_HEIGHT );
+
+      if( iconWidth <= 0 || iconHeight <= 0 )
+      {
+         iconWidth  = hb_parl( 16 ) ? ix : 0;
+         iconHeight = hb_parl( 16 ) ? iy : 0;
+      }
+
+      if( hb_parni( 17 ) < 0 )
+         alphaIcon = ToolBarLoadIcon( hb_parc( 8 ), iconWidth, iconHeight );
+
+      himage = alphaIcon ? ToolBarIconToBitmap( alphaIcon ) :
+               ( HBITMAP ) ToolBarLoadPicture( hb_parc( 8 ),
+                                               hb_parl( 16 ) ? ix : -1,
+                                               hb_parl( 16 ) ? iy : -1,
+                                               hwndTB, 1, hb_parl( 9 ) ? 0 : 1, -1,
+                                               hb_parl( 16 ) ? 1 : 0, HB_FALSE, 255 );
    }
 
-   // Adjust padding based on OS version and button style for visual consistency
    if( himage != NULL && GetObject( himage, sizeof( BITMAP ), &bm ) != 0 )
    {
       ix = bm.bmWidth;
       iy = bm.bmHeight;
+
       if( TbStyle & TBSTYLE_LIST )
-      {
          tmax = 0;
-      }
 
       if( ( ix + px ) > hb_parni( 6 ) )
-      {
          ix = hb_parni( 6 ) - px;
-      }
       else
-      {
          px = hb_parni( 6 ) - ix;
-      }
 
       if( ( iy + tmax + py ) > hb_parni( 7 ) )
-      {
          iy = hb_parni( 7 ) - tmax - py;
-      }
       else
-      {
          py = hb_parni( 7 ) - tmax - iy;
-      }
 
-      osvi.dwOSVersionInfoSize = sizeof( OSVERSIONINFO );
-      GetVersionEx( &osvi );
-
-      // Legacy Windows NT4 handling for padding
-      if( osvi.dwPlatformId == VER_PLATFORM_WIN32_NT && osvi.dwMajorVersion <= 4 )
-      {
-         if( !( TbStyle & TBSTYLE_LIST ) )
-         {
-            SendMessage( hwndTB, TB_SETPADDING, 0, MAKELPARAM( px, py ) );
-         }
-      }
-      else if( !( Style & BTNS_SHOWTEXT ) )
+      if( !( Style & BTNS_SHOWTEXT ) )
       {
          SendMessage( hwndTB, TB_SETPADDING, 0, MAKELPARAM( px, py ) );
       }
@@ -517,11 +665,9 @@ HB_FUNC( INITTOOLBUTTONEX )
    }
 
    if( hb_parl( 11 ) )
-   {
       Style |= TBSTYLE_AUTOSIZE;
-   }
 
-   // Handle System Image Lists (e.g., standard Shell icons)
+   /* System image-list path */
    if( hb_parni( 17 ) > -1 )
    {
       if( xBtn == 0 )
@@ -530,119 +676,156 @@ HB_FUNC( INITTOOLBUTTONEX )
          {
             SendMessage( hwndTB, TB_SETIMAGELIST, 0, ( LPARAM ) hmg_par_raw_HIMAGELIST( 18 ) );
             if( hb_parni( 19 ) )
-            {
                SendMessage( hwndTB, TB_SETHOTIMAGELIST, 0, ( LPARAM ) hmg_par_raw_HIMAGELIST( 19 ) );
-            }
-
             tbab.nID = hb_parni( 18 );
          }
          else
          {
             tbab.hInst = HINST_COMMCTRL;
-            tbab.nID = hb_parni( 18 );
-            SendMessage( hwndTB, TB_ADDBITMAP, 1, ( LPARAM ) & tbab );
+            tbab.nID   = hb_parni( 18 );
+            SendMessage( hwndTB, TB_ADDBITMAP, 1, ( LPARAM ) &tbab );
          }
       }
-
       nPoz = hb_parni( 17 );
    }
    else
    {
-      tbab.hInst = NULL;
-      tbab.nID = ( UINT_PTR ) himage;
-      nPoz = ( int ) SendMessage( hwndTB, TB_ADDBITMAP, 1, ( LPARAM ) & tbab );
+      /* Prefer alpha imagelist when we have a real icon */
+      nPoz = ( alphaIcon && himage ) ?
+             ToolBarAddAlphaIcon( hwndTB, alphaIcon, bm.bmWidth, bm.bmHeight ) : -1;
+
+      if( nPoz < 0 )
+      {
+         tbab.hInst = NULL;
+         tbab.nID   = ( UINT_PTR ) himage;
+         nPoz = ( int ) SendMessage( hwndTB, TB_ADDBITMAP, 1, ( LPARAM ) &tbab );
+      }
    }
 
-   if( hb_parl( 12 ) )
-   {
-      Style |= BTNS_CHECK;
-   }
+   if( alphaIcon )
+      DestroyIcon( alphaIcon );
 
-   if( hb_parl( 13 ) )
-   {
-      Style |= BTNS_GROUP;
-   }
-
-   if( hb_parl( 14 ) )
-   {
-      Style |= BTNS_DROPDOWN;
-   }
-
-   if( hb_parl( 15 ) )
-   {
-      Style |= BTNS_WHOLEDROPDOWN;
-   }
+   if( hb_parl( 12 ) ) Style |= BTNS_CHECK;
+   if( hb_parl( 13 ) ) Style |= BTNS_GROUP;
+   if( hb_parl( 14 ) ) Style |= BTNS_DROPDOWN;
+   if( hb_parl( 15 ) ) Style |= BTNS_WHOLEDROPDOWN;
 
    SendMessage( hwndTB, TB_AUTOSIZE, 0, 0 );
 
-   tbb[nBtn].iBitmap = nPoz;
-   tbb[nBtn].idCommand = hb_parni( 3 );
-   tbb[nBtn].fsState = TBSTATE_ENABLED;
-   tbb[nBtn].fsStyle = ( BYTE ) Style;
+   tbb[ nBtn ].iBitmap   = nPoz;
+   tbb[ nBtn ].idCommand = hb_parni( 3 );
+   tbb[ nBtn ].fsState   = TBSTATE_ENABLED;
+   tbb[ nBtn ].fsStyle   = ( BYTE ) Style;
    nBtn++;
 
    if( hb_parl( 10 ) )
    {
-      tbb[nBtn].fsState = 0;
-      tbb[nBtn].fsStyle = TBSTYLE_SEP;
+      tbb[ nBtn ].fsState = 0;
+      tbb[ nBtn ].fsStyle = TBSTYLE_SEP;
       nBtn++;
    }
 
    SendMessage( hwndTB, TB_BUTTONSTRUCTSIZE, sizeof( TBBUTTON ), 0 );
    SendMessage( hwndTB, TB_ADDBUTTONS, nBtn, ( LPARAM ) tbb );
+
    hmg_ret_raw_HANDLE( himage );
 }
 
 /*
- * FUNCTION: GETSIZETOOLBAR
- * Purpose: Calculates the total bounding size of the toolbar.
- * Logic: Uses TB_GETMAXSIZE and adjusts for separators and dropdown arrows 
- * which might not be fully accounted for in older Windows versions.
+ * Get the DPI associated with a window.
+ *
+ * Uses GetDpiForWindow() when available.
+ * Falls back to GetDeviceCaps() for older Windows versions.
+ *
+ * Parameters:
+ *   hwnd - Window handle.
+ *
+ * Returns:
+ *   Window DPI, or 96 if DPI detection fails.
  */
+static UINT GetWindowDPI( HWND hwnd )
+{
+   typedef UINT ( WINAPI * PFN_GETDPIFORWINDOW )( HWND );
+
+   static PFN_GETDPIFORWINDOW pGetDpiForWindow = NULL;
+   static BOOL bInitialized = FALSE;
+
+   UINT nDpi = 96;
+
+   if( !bInitialized )
+   {
+      HMODULE hUser32 = GetModuleHandle( TEXT( "User32.dll" ) );
+
+      if( hUser32 )
+         pGetDpiForWindow = ( PFN_GETDPIFORWINDOW )
+                            wapi_GetProcAddress( hUser32, "GetDpiForWindow" );
+
+      bInitialized = TRUE;
+   }
+
+   if( pGetDpiForWindow )
+      nDpi = pGetDpiForWindow( hwnd );
+
+   if( nDpi == 0 )
+   {
+      HDC hDC = GetDC( hwnd );
+
+      if( hDC )
+      {
+         nDpi = ( UINT ) GetDeviceCaps( hDC, LOGPIXELSX );
+         ReleaseDC( hwnd, hDC );
+      }
+   }
+
+   return nDpi ? nDpi : 96;
+}
+
+/*--------------------------------------------------------------------*/
+/*  GETSIZETOOLBAR                                                    */
+/*--------------------------------------------------------------------*/
 HB_FUNC( GETSIZETOOLBAR )
 {
    SIZE           lpSize;
    TBBUTTON       lpBtn;
    HWND           hwndTB = hmg_par_raw_HWND( 1 );
    int            i, nBtn;
-   OSVERSIONINFO  osvi;
+   UINT           nDpi;
+   int            nArrowWidth;
 
-   SendMessage( hwndTB, TB_GETMAXSIZE, 0, ( LPARAM ) & lpSize );
+   if( !IsWindow( hwndTB ) )
+   {
+      hb_retnl( 0 );
+      return;
+   }
 
-   osvi.dwOSVersionInfoSize = sizeof( OSVERSIONINFO );
-   GetVersionEx( &osvi );
+   SendMessage( hwndTB, TB_GETMAXSIZE, 0, ( LPARAM ) &lpSize );
+
    nBtn = ( int ) SendMessage( hwndTB, TB_BUTTONCOUNT, 0, 0 );
+
+   nDpi = GetWindowDPI( hwndTB );
+
+   /* Scale the default 16-pixel dropdown arrow width. */
+   nArrowWidth = MulDiv( 16, nDpi, 96 );
 
    for( i = 0; i < nBtn; i++ )
    {
-      SendMessage( hwndTB, TB_GETBUTTON, i, ( LPARAM ) & lpBtn );
-
-      // NT4 fix for separator width
-      if( osvi.dwPlatformId == VER_PLATFORM_WIN32_NT && osvi.dwMajorVersion <= 4 )
+      if( SendMessage( hwndTB, TB_GETBUTTON, i,
+                       ( LPARAM ) &lpBtn ) &&
+          ( lpBtn.fsStyle & BTNS_DROPDOWN ) )
       {
-         if( lpBtn.fsStyle & TBSTYLE_SEP )
-         {
-            lpSize.cx += 3;
-         }
-      }
-
-      // Add space for the dropdown arrow glyph
-      if( lpBtn.fsStyle & BTNS_DROPDOWN )
-      {
-         lpSize.cx += 16;
+         lpSize.cx += nArrowWidth;
       }
    }
 
    hb_retnl( MAKELONG( lpSize.cy, lpSize.cx ) );
 }
 
-/*
- * FUNCTION: MAXTEXTBTNTOOLBAR
- * Purpose: Uniformly sizes all buttons based on the widest text label.
- */
+/*--------------------------------------------------------------------*/
+/*  MAXTEXTBTNTOOLBAR                                                 */
+/*--------------------------------------------------------------------*/
 HB_FUNC( MAXTEXTBTNTOOLBAR )
 {
-   TCHAR cString[255] = { 0 };
+   TCHAR cString[ 255 ] = { 0 };
    HWND  hwndTB = hmg_par_raw_HWND( 1 );
    int   i, nBtn = ( int ) SendMessage( hwndTB, TB_BUTTONCOUNT, 0, 0 );
    int   tmax = 0, ty = 0;
@@ -651,20 +834,19 @@ HB_FUNC( MAXTEXTBTNTOOLBAR )
    for( i = 0; i < nBtn; i++ )
    {
       TBBUTTON lpBtn;
-      SendMessage( hwndTB, TB_GETBUTTON, i, ( LPARAM ) & lpBtn );
+      SendMessage( hwndTB, TB_GETBUTTON, i, ( LPARAM ) &lpBtn );
       SendMessage( hwndTB, TB_GETBUTTONTEXT, lpBtn.idCommand, ( LPARAM ) cString );
       tSize = WidestBtn( cString, hwndTB );
       ty = HIWORD( tSize );
       if( tmax < ( int ) LOWORD( tSize ) )
-      {
          tmax = LOWORD( tSize );
-      }
    }
 
    if( tmax == 0 )
    {
       SendMessage( hwndTB, TB_SETBUTTONSIZE, hb_parni( 2 ), hb_parni( 3 ) );
-      SendMessage( hwndTB, TB_SETBITMAPSIZE, 0, ( LPARAM ) MAKELONG( hb_parni( 2 ), hb_parni( 3 ) ) );
+      SendMessage( hwndTB, TB_SETBITMAPSIZE, 0,
+                   ( LPARAM ) MAKELONG( hb_parni( 2 ), hb_parni( 3 ) ) );
    }
    else
    {
@@ -672,111 +854,141 @@ HB_FUNC( MAXTEXTBTNTOOLBAR )
       if( Style & TBSTYLE_LIST )
       {
          SendMessage( hwndTB, TB_SETBUTTONSIZE, hb_parni( 2 ), hb_parni( 3 ) + 2 );
-         SendMessage( hwndTB, TB_SETBITMAPSIZE, 0, ( LPARAM ) MAKELONG( hb_parni( 3 ), hb_parni( 3 ) ) );
+         SendMessage( hwndTB, TB_SETBITMAPSIZE, 0,
+                      ( LPARAM ) MAKELONG( hb_parni( 3 ), hb_parni( 3 ) ) );
       }
       else
       {
          SendMessage( hwndTB, TB_SETBUTTONSIZE, hb_parni( 2 ), hb_parni( 3 ) - ty + 2 );
-         SendMessage( hwndTB, TB_SETBITMAPSIZE, 0, ( LPARAM ) MAKELONG( hb_parni( 3 ) - ty, hb_parni( 3 ) - ty ) );
+         SendMessage( hwndTB, TB_SETBITMAPSIZE, 0,
+                      ( LPARAM ) MAKELONG( hb_parni( 3 ) - ty, hb_parni( 3 ) - ty ) );
       }
-
-      SendMessage( hwndTB, TB_SETBUTTONWIDTH, 0, ( LPARAM ) MAKELONG( hb_parni( 2 ), hb_parni( 2 ) + 2 ) );
+      SendMessage( hwndTB, TB_SETBUTTONWIDTH, 0,
+                   ( LPARAM ) MAKELONG( hb_parni( 2 ), hb_parni( 2 ) + 2 ) );
    }
 
    SendMessage( hwndTB, TB_AUTOSIZE, 0, 0 );
 }
 
-/*
- * FUNCTION: ISBUTTONBARCHECKED
- *
- * Checks if a toolbar button is checked.
- *
- * Parameters:
- *   hwndTB: The handle to the toolbar window.
- *   Button index: The index of the button to check.
- *
- * Returns:
- *   TRUE if the button is checked, FALSE otherwise.
- */
+/*--------------------------------------------------------------------*/
+/*  Simple button state helpers                                       */
+/*--------------------------------------------------------------------*/
 HB_FUNC( ISBUTTONBARCHECKED )
 {
    TBBUTTON lpBtn;
-   SendMessage( hmg_par_raw_HWND( 1 ), TB_GETBUTTON, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) & lpBtn );
+   SendMessage( hmg_par_raw_HWND( 1 ), TB_GETBUTTON, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) &lpBtn );
    hb_retl( ( int ) SendMessage( hmg_par_raw_HWND( 1 ), TB_ISBUTTONCHECKED, lpBtn.idCommand, 0 ) );
 }
 
-/*
- * FUNCTION: CHECKBUTTONBAR
- *
- * Checks or unchecks a toolbar button.
- *
- * Parameters:
- *   hwndTB: The handle to the toolbar window.
- *   Button index: The index of the button to check or uncheck.
- *   Check state: TRUE to check, FALSE to uncheck.
- *
- * Returns:
- *   None.
- */
 HB_FUNC( CHECKBUTTONBAR )
 {
    TBBUTTON lpBtn;
-   SendMessage( hmg_par_raw_HWND( 1 ), TB_GETBUTTON, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) & lpBtn );
+   SendMessage( hmg_par_raw_HWND( 1 ), TB_GETBUTTON, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) &lpBtn );
    SendMessage( hmg_par_raw_HWND( 1 ), TB_CHECKBUTTON, lpBtn.idCommand, hb_parl( 3 ) );
 }
 
-/*
- * FUNCTION: ISBUTTONENABLED
- *
- * Checks if a toolbar button is enabled.
- *
- * Parameters:
- *   hwndTB: The handle to the toolbar window.
- *   Button index: The index of the button to check.
- *
- * Returns:
- *   TRUE if the button is enabled, FALSE otherwise.
- */
 HB_FUNC( ISBUTTONENABLED )
 {
    TBBUTTON lpBtn;
-   SendMessage( hmg_par_raw_HWND( 1 ), TB_GETBUTTON, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) & lpBtn );
+   SendMessage( hmg_par_raw_HWND( 1 ), TB_GETBUTTON, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) &lpBtn );
    hb_retl( ( int ) SendMessage( hmg_par_raw_HWND( 1 ), TB_ISBUTTONENABLED, lpBtn.idCommand, 0 ) );
 }
 
-/*
- * FUNCTION: GETBUTTONBARRECT
- *
- * Gets the rectangle of a toolbar button.
- *
- * Parameters:
- *   hwndTB: The handle to the toolbar window.
- *   Button index: The index of the button.
- *
- * Returns:
- *   A LONG value containing the left and bottom coordinates of the button rectangle.
- */
 HB_FUNC( GETBUTTONBARRECT )
 {
-   RECT  rc;
-   SendMessage( hmg_par_raw_HWND( 1 ), TB_GETITEMRECT, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) & rc );
+   RECT rc;
+   SendMessage( hmg_par_raw_HWND( 1 ), TB_GETITEMRECT, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) &rc );
    hmg_ret_LONG( MAKELONG( rc.left, rc.bottom ) );
 }
 
-/*
- * FUNCTION: GETBUTTONPOS
- *
- * Gets the position of a toolbar button.
- *
- * Parameters:
- *   lParam: The LPARAM value containing the button position.
- *
- * Returns:
- *   The position of the button.
- */
 HB_FUNC( GETBUTTONPOS )
 {
    hmg_ret_NINT( ( ( NMTOOLBAR FAR * ) HB_PARNL( 1 ) )->iItem );
+}
+
+/*--------------------------------------------------------------------*/
+/*  Image replacement helpers (improved for alpha icons)              */
+/*--------------------------------------------------------------------*/
+HB_FUNC( SETTOOLBUTTONBITMAP )
+{
+   HWND     hwndTB     = hmg_par_raw_HWND( 1 );
+   HBITMAP  hBitmapOld = hmg_par_raw_HBITMAP( 2 );
+   int      iImageIdx  = hb_parl( 4 ) ? I_IMAGECALLBACK : I_IMAGENONE;
+   int      nButtonID  = hmg_par_INT( 5 );
+   HBITMAP  hBitmapNew;
+   HICON    icon;
+   HIMAGELIST owned;
+
+   icon  = ToolBarLoadIcon( hb_parc( 3 ),
+                            ( int ) ( UINT_PTR ) GetProp( hwndTB, TOOLBAR_ICON_WIDTH ),
+                            ( int ) ( UINT_PTR ) GetProp( hwndTB, TOOLBAR_ICON_HEIGHT ) );
+   owned = ( HIMAGELIST ) GetProp( hwndTB, TOOLBAR_ALPHA_LIST );
+
+   hBitmapNew = ( HBITMAP ) ToolBarLoadPicture( hb_parc( 3 ), -1, -1, hwndTB,
+                                                1, 1, -1, 0, HB_FALSE, 255 );
+
+   if( icon || owned )
+   {
+      int index = iImageIdx;
+      TBBUTTONINFO info;
+      BITMAP dimensions = { 0 };
+
+      if( hBitmapNew )
+         GetObject( hBitmapNew, sizeof( dimensions ), &dimensions );
+
+      if( icon )
+         index = ToolBarAddAlphaIcon( hwndTB, icon, dimensions.bmWidth, dimensions.bmHeight );
+      else if( owned && hBitmapNew &&
+               owned == ( HIMAGELIST ) SendMessage( hwndTB, TB_GETIMAGELIST, 0, 0 ) )
+         index = ImageList_AddMasked( owned, hBitmapNew, CLR_DEFAULT );
+
+      if( icon )
+         DestroyIcon( icon );
+
+      memset( &info, 0, sizeof( info ) );
+      info.cbSize = sizeof( info );
+      info.dwMask = TBIF_IMAGE;
+      info.iImage = index < 0 ? iImageIdx : index;
+      SendMessage( hwndTB, TB_SETBUTTONINFO, ( WPARAM ) nButtonID, ( LPARAM ) &info );
+
+      if( hBitmapNew )
+         RegisterResource( hBitmapNew, "BMP" );
+
+      hmg_ret_raw_HWND( hBitmapNew );
+      return;
+   }
+
+   /* Classic path */
+   if( ( hBitmapOld != NULL ) && ( hBitmapNew != NULL ) )
+   {
+      TBREPLACEBITMAP tbrb;
+      tbrb.hInstOld = NULL;
+      tbrb.nIDOld   = ( UINT_PTR ) hBitmapOld;
+      tbrb.hInstNew = NULL;
+      tbrb.nIDNew   = ( UINT_PTR ) hBitmapNew;
+      tbrb.nButtons = 1;
+      SendMessage( hwndTB, TB_REPLACEBITMAP, 0, ( LPARAM ) &tbrb );
+   }
+   else if( hBitmapNew != NULL )
+   {
+      TBADDBITMAP tbab;
+      int iBitMapIndex;
+      TBBUTTONINFO tbinfo = { 0 };
+
+      tbab.hInst = NULL;
+      tbab.nID   = ( UINT_PTR ) hBitmapNew;
+      iBitMapIndex = ( int ) SendMessage( hwndTB, TB_ADDBITMAP, 1, ( LPARAM ) &tbab );
+
+      tbinfo.cbSize = sizeof( TBBUTTONINFO );
+      tbinfo.dwMask = TBIF_IMAGE;
+      SendMessage( hwndTB, TB_GETBUTTONINFO, ( WPARAM ) nButtonID, ( LPARAM ) &tbinfo );
+
+      tbinfo.iImage = iBitMapIndex;
+      SendMessage( hwndTB, TB_SETBUTTONINFO, ( WPARAM ) nButtonID, ( LPARAM ) &tbinfo );
+   }
+
+   RegisterResource( hBitmapNew, "BMP" );
+   hmg_ret_raw_HWND( hBitmapNew );
 }
 
 /*
@@ -885,8 +1097,34 @@ HB_FUNC( REPLACETOOLBUTTONIMAGE )
    int      iImageIdx = hb_parl( 4 ) ? I_IMAGECALLBACK : I_IMAGENONE;
    int      nButtonID = hmg_par_INT( 5 );
    HBITMAP  hBitmapNew;
+   HICON    icon = ToolBarLoadIcon( hb_parc( 3 ),
+                           ( int ) ( UINT_PTR ) GetProp( hwndTB, TOOLBAR_ICON_WIDTH ),
+                           ( int ) ( UINT_PTR ) GetProp( hwndTB, TOOLBAR_ICON_HEIGHT ) );
+   HIMAGELIST owned = ( HIMAGELIST ) GetProp( hwndTB, TOOLBAR_ALPHA_LIST );
 
-   hBitmapNew = ( HBITMAP ) HMG_LoadPicture( hb_parc( 3 ), -1, -1, hwndTB, 1, 1, -1, 0, HB_FALSE, 255 );
+   hBitmapNew = ( HBITMAP ) ToolBarLoadPicture( hb_parc( 3 ), -1, -1, hwndTB, 1, 1, -1, 0, HB_FALSE, 255 );
+
+   if( icon || owned )
+   {
+      int index = iImageIdx;
+      TBBUTTONINFO info;
+      BITMAP dimensions;
+      memset( &dimensions, 0, sizeof( dimensions ) );
+      if( hBitmapNew ) GetObject( hBitmapNew, sizeof( dimensions ), &dimensions );
+      if( icon )
+         index = ToolBarAddAlphaIcon( hwndTB, icon, dimensions.bmWidth, dimensions.bmHeight );
+      else if( owned && hBitmapNew && owned == ( HIMAGELIST ) SendMessage( hwndTB, TB_GETIMAGELIST, 0, 0 ) )
+         index = ImageList_AddMasked( owned, hBitmapNew, CLR_DEFAULT );
+      if( icon ) DestroyIcon( icon );
+      memset( &info, 0, sizeof( info ) );
+      info.cbSize = sizeof( info );
+      info.dwMask = TBIF_IMAGE;
+      info.iImage = index < 0 ? iImageIdx : index;
+      SendMessage( hwndTB, TB_SETBUTTONINFO, ( WPARAM ) nButtonID, ( LPARAM ) &info );
+      if( hBitmapNew ) RegisterResource( hBitmapNew, "BMP" );
+      hmg_ret_raw_HWND( hBitmapNew );
+      return;
+   }
 
    if( ( hBitmapOld != NULL ) && ( hBitmapNew != NULL ) )
    {
@@ -927,664 +1165,356 @@ HB_FUNC( REPLACETOOLBUTTONIMAGE )
    hmg_ret_raw_HWND( hBitmapNew );
 }
 
-/*
- * FUNCTION: SETROWSBUTTON
- *
- * Sets the number of rows for a toolbar.
- *
- * Parameters:
- *   hwndTB: The handle to the toolbar window.
- *   Rows: The number of rows.
- *   Vertical: TRUE if the toolbar is vertical.
- *
- * Returns:
- *   None.
- */
+/*--------------------------------------------------------------------*/
+/*  SETROWSBUTTON                                                     */
+/*--------------------------------------------------------------------*/
 HB_FUNC( SETROWSBUTTON )
 {
-   RECT  rc;
-
-   SendMessage( hmg_par_raw_HWND( 1 ), TB_SETROWS, ( WPARAM ) MAKEWPARAM( hb_parni( 2 ), hb_parl( 3 ) ), ( LPARAM ) & rc );
+   RECT rc;
+   SendMessage( hmg_par_raw_HWND( 1 ), TB_SETROWS,
+                ( WPARAM ) MAKEWPARAM( hb_parni( 2 ), hb_parl( 3 ) ), ( LPARAM ) &rc );
 
    hb_reta( 2 );
    HB_STORVNL( rc.right - rc.left, -1, 1 );
    HB_STORVNL( rc.bottom - rc.top, -1, 2 );
 }
 
-/*
- * FUNCTION: RESIZESPLITBOXITEM
- *
- * Resizes a split box item.
- *
- * Parameters:
- *   hwndTB: The handle to the toolbar window.
- *   Index: The index of the item.
- *   Min width: The minimum width.
- *   Min height: The minimum height.
- *   Ideal width: The ideal width.
- *
- * Returns:
- *   None.
- */
+/*--------------------------------------------------------------------*/
+/*  ReBar / SplitBox helpers                                          */
+/*--------------------------------------------------------------------*/
 HB_FUNC( RESIZESPLITBOXITEM )
 {
-   REBARBANDINFO  rbBand;
+   REBARBANDINFO rbBand;
 
    rbBand.cbSize = sizeof( REBARBANDINFO );
-   rbBand.fMask = RBBIM_CHILDSIZE | RBBIM_IDEALSIZE;
+   rbBand.fMask  = RBBIM_CHILDSIZE | RBBIM_IDEALSIZE;
 
-   SendMessage( hmg_par_raw_HWND( 1 ), RB_GETBANDINFO, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) & rbBand );
+   SendMessage( hmg_par_raw_HWND( 1 ), RB_GETBANDINFO, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) &rbBand );
 
-   rbBand.fStyle = rbBand.fStyle | RBBS_USECHEVRON;
+   rbBand.fStyle    = rbBand.fStyle | RBBS_USECHEVRON;
    rbBand.cxMinChild = hb_parni( 3 );
    rbBand.cyMinChild = hb_parni( 4 );
-   rbBand.cxIdeal = hb_parni( 5 );
-   rbBand.cx = hb_parni( 5 );
+   rbBand.cxIdeal    = hb_parni( 5 );
+   rbBand.cx         = hb_parni( 5 );
 
-   SendMessage( hmg_par_raw_HWND( 1 ), RB_SETBANDINFO, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) & rbBand );
+   SendMessage( hmg_par_raw_HWND( 1 ), RB_SETBANDINFO, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) &rbBand );
 }
 
-/*
- * FUNCTION: SETCHEVRONSTYLESPLITBOXITEM
- *
- * Sets the chevron style for a split box item.
- *
- * Parameters:
- *   hwndTB: The handle to the toolbar window.
- *   Index: The index of the item.
- *   Ideal width: The ideal width.
- *
- * Returns:
- *   TRUE if successful, FALSE otherwise.
- */
 HB_FUNC( SETCHEVRONSTYLESPLITBOXITEM )
 {
-   REBARBANDINFO  rbBand;
+   REBARBANDINFO rbBand;
 
    rbBand.cbSize = sizeof( REBARBANDINFO );
-   rbBand.fMask = RBBIM_STYLE | RBBIM_IDEALSIZE;
+   rbBand.fMask  = RBBIM_STYLE | RBBIM_IDEALSIZE;
 
-   SendMessage( hmg_par_raw_HWND( 1 ), RB_GETBANDINFO, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) & rbBand );
+   SendMessage( hmg_par_raw_HWND( 1 ), RB_GETBANDINFO, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) &rbBand );
 
-   rbBand.fStyle = rbBand.fStyle | RBBS_USECHEVRON;
+   rbBand.fStyle  = rbBand.fStyle | RBBS_USECHEVRON;
    rbBand.cxIdeal = hb_parni( 3 ) + 50;
 
-   hb_retl( ( int ) SendMessage( hmg_par_raw_HWND( 1 ), RB_SETBANDINFO, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) & rbBand ) );
+   hb_retl( ( int ) SendMessage( hmg_par_raw_HWND( 1 ), RB_SETBANDINFO,
+                                 ( WPARAM ) hb_parni( 2 ), ( LPARAM ) &rbBand ) );
 }
 
-/*
- * FUNCTION: SETCAPTIONSPLITBOXITEM
- *
- * Sets the caption for a split box item.
- *
- * Parameters:
- *   hwndTB: The handle to the toolbar window.
- *   Index: The index of the item.
- *   Text: The caption text.
- *
- * Returns:
- *   None.
- */
 HB_FUNC( SETCAPTIONSPLITBOXITEM )
 {
 #ifndef UNICODE
-   LPSTR          lpText = ( LPSTR ) hb_parc( 3 );
+   LPSTR  lpText = ( LPSTR ) hb_parc( 3 );
 #else
-   LPWSTR         lpText = AnsiToWide( ( char * ) hb_parc( 3 ) );
+   LPWSTR lpText = AnsiToWide( ( char * ) hb_parc( 3 ) );
 #endif
-   REBARBANDINFO  rbBand;
+   REBARBANDINFO rbBand;
 
    rbBand.cbSize = sizeof( REBARBANDINFO );
-   rbBand.fMask = RBBIM_TEXT;
+   rbBand.fMask  = RBBIM_TEXT;
    rbBand.lpText = lpText;
 
-   SendMessage( hmg_par_raw_HWND( 1 ), RB_SETBANDINFO, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) & rbBand );
+   SendMessage( hmg_par_raw_HWND( 1 ), RB_SETBANDINFO, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) &rbBand );
 
 #ifdef UNICODE
    hb_xfree( lpText );
 #endif
 }
 
-/*
- * FUNCTION: TestHidenBtn
- *
- * Tests if a toolbar button is hidden.
- *
- * Parameters:
- *   tbHwnd: The handle to the toolbar window.
- *   rcRb: The rectangle of the rebar.
- *   dv: The delta value.
- *   nBtn: The number of buttons.
- *
- * Returns:
- *   The number of hidden buttons.
- */
+/*--------------------------------------------------------------------*/
+/*  Chevron / popup helpers                                           */
+/*--------------------------------------------------------------------*/
 int TestHidenBtn( HWND tbHwnd, RECT rcRb, INT dv, INT nBtn )
 {
-   RECT  rcDst, rcBt;
-   int   nBtnV = 0;
-   int   i;
+   RECT rcDst, rcBt;
+   int  nBtnV = 0;
+   int  i;
 
    for( i = 0; i < nBtn; i++ )
    {
-      SendMessage( ( HWND ) tbHwnd, TB_GETITEMRECT, ( WPARAM ) ( UINT ) i, ( LPARAM ) & rcBt );
+      SendMessage( tbHwnd, TB_GETITEMRECT, ( WPARAM ) ( UINT ) i, ( LPARAM ) &rcBt );
 
-      rcBt.left += dv;
-      rcBt.top += rcRb.top;
-      rcBt.right += dv;
+      rcBt.left   += dv;
+      rcBt.top    += rcRb.top;
+      rcBt.right  += dv;
       rcBt.bottom += rcRb.top;
 
       IntersectRect( &rcDst, &rcRb, &rcBt );
       if( EqualRect( &rcDst, &rcBt ) )
-      {
          nBtnV++;
-      }
    }
-
    return nBtnV;
 }
 
-/*
- * FUNCTION: CREATEPOPUPCHEVRON
- *
- * Creates a popup chevron for a rebar control.
- *
- * This function calculates the position and dimensions of a popup chevron for a rebar control.
- * It retrieves information about the specified band in the rebar control and determines
- * the number of hidden buttons in the toolbar within that band. The function then returns
- * an array containing the coordinates of the chevron and other relevant information.
- *
- * Parameters:
- *   hwnd: Handle to the rebar control.
- *   lParam: LPARAM value containing a pointer to an NMREBARCHEVRON structure with chevron information.
- *
- * Returns:
- *   An array containing the following elements:
- *   1. Left coordinate of the chevron rectangle.
- *   2. Top coordinate of the chevron rectangle.
- *   3. Right coordinate of the chevron rectangle.
- *   4. Bottom coordinate of the chevron rectangle.
- *   5. Handle to the toolbar window within the specified rebar band.
- *   6. Number of hidden buttons in the toolbar.
- *   7. Total number of buttons in the toolbar.
- */
 HB_FUNC( CREATEPOPUPCHEVRON )
 {
-   HWND              hwnd = hmg_par_raw_HWND( 1 ); // Handle to the rebar control
-   HWND              tbHwnd;              // Handle to the toolbar window
-   RECT              rcRb;                // Rectangle structure for the rebar band
-   RECT              rcTB;                // Rectangle structure for the toolbar
-   RECT              rcRR;                // Rectangle structure for the rebar control
-   RECT              rcCvr;               // Rectangle structure for the chevron
-   int               uBand;               // Index of the rebar band
-   int               tx;                  // Number of hidden buttons in the toolbar
-   int               dv;                  // Horizontal offset for window coordinates
-   int               nBtn;                // Total number of buttons in the toolbar
-   LPNMREBARCHEVRON  lpRB;                // Pointer to the NMREBARCHEVRON structure
-   REBARBANDINFO     rbbi;                // Structure for rebar band information
+   HWND             hwnd = hmg_par_raw_HWND( 1 );
+   HWND             tbHwnd;
+   RECT             rcRb, rcTB, rcRR, rcCvr;
+   int              uBand, tx, dv, nBtn;
+   LPNMREBARCHEVRON lpRB;
+   REBARBANDINFO    rbbi;
 
-   // Get the window rectangle of the rebar control
    GetWindowRect( hwnd, &rcRR );
 
-   // Retrieve the NMREBARCHEVRON structure from the lParam
-   lpRB = ( LPNMREBARCHEVRON ) HB_PARNL( 2 );
-   uBand = lpRB->uBand;                   // Get the band index
-   rcCvr = lpRB->rc;                      // Get the chevron rectangle
+   lpRB  = ( LPNMREBARCHEVRON ) HB_PARNL( 2 );
+   uBand = lpRB->uBand;
+   rcCvr = lpRB->rc;
 
-   // Retrieve the rectangle of the specified rebar band
-   SendMessage( hwnd, RB_GETRECT, ( WPARAM ) uBand, ( LPARAM ) & rcRb );
-
-   // Adjust the right edge of the band rectangle to exclude the chevron area
+   SendMessage( hwnd, RB_GETRECT, ( WPARAM ) uBand, ( LPARAM ) &rcRb );
    rcRb.right -= ( rcCvr.right - rcCvr.left );
 
-   // Initialize the REBARBANDINFO structure to get information about the band
    rbbi.cbSize = sizeof( REBARBANDINFO );
-   rbbi.fMask = RBBIM_SIZE | RBBIM_CHILD | RBBIM_CHILDSIZE;
+   rbbi.fMask  = RBBIM_SIZE | RBBIM_CHILD | RBBIM_CHILDSIZE;
+   SendMessage( hwnd, RB_GETBANDINFO, ( WPARAM ) uBand, ( LPARAM ) &rbbi );
 
-   // Retrieve information about the specified rebar band
-   SendMessage( hwnd, RB_GETBANDINFO, ( WPARAM ) uBand, ( LPARAM ) ( LPREBARBANDINFO ) & rbbi );
-
-   // Get the handle to the toolbar window within the rebar band
    tbHwnd = ( HWND ) rbbi.hwndChild;
+   GetWindowRect( tbHwnd, &rcTB );
 
-   // Get the window rectangle of the toolbar
-   GetWindowRect( ( HWND ) tbHwnd, &rcTB );
+   dv   = rcTB.left - rcRR.left + 1;
+   nBtn = ( int ) SendMessage( tbHwnd, TB_BUTTONCOUNT, 0, 0 );
+   tx   = TestHidenBtn( tbHwnd, rcRb, dv, nBtn );
 
-   // Calculate the horizontal offset for converting between screen and client coordinates
-   dv = rcTB.left - rcRR.left + 1;
-
-   // Get the total number of buttons in the toolbar
-   nBtn = ( INT ) SendMessage( ( HWND ) tbHwnd, TB_BUTTONCOUNT, 0, 0 );
-
-   // Determine the number of hidden buttons in the toolbar
-   tx = TestHidenBtn( ( HWND ) tbHwnd, rcRb, dv, nBtn );
-
-   // Prepare to return an array with 7 elements
    hb_reta( 7 );
-
-   // Store the coordinates of the chevron rectangle and other information in the array
-   HB_STORVNL( rcCvr.left, -1, 1 );       // Left coordinate of the chevron rectangle
-   HB_STORVNL( rcCvr.top, -1, 2 );        // Top coordinate of the chevron rectangle
-   HB_STORVNL( rcCvr.right, -1, 3 );      // Right coordinate of the chevron rectangle
-   HB_STORVNL( rcCvr.bottom, -1, 4 );     // Bottom coordinate of the chevron rectangle
-   hmg_storvnl_HANDLE( tbHwnd, -1, 5 );   // Handle to the toolbar window
-   HB_STORNI( tx, -1, 6 );                // Number of hidden buttons in the toolbar
-   HB_STORNI( nBtn, -1, 7 );              // Total number of buttons in the toolbar
+   HB_STORVNL( rcCvr.left,   -1, 1 );
+   HB_STORVNL( rcCvr.top,    -1, 2 );
+   HB_STORVNL( rcCvr.right,  -1, 3 );
+   HB_STORVNL( rcCvr.bottom, -1, 4 );
+   hmg_storvnl_HANDLE( tbHwnd, -1, 5 );
+   HB_STORNI( tx,   -1, 6 );
+   HB_STORNI( nBtn, -1, 7 );
 }
 
-/*
- * FUNCTION: GETBUTTONBAR
- *
- * Retrieves information about a specific button in a toolbar.
- *
- * This function gets the details of a button in a toolbar, such as its bitmap index,
- * command ID, and whether it is a separator or enabled. The information is returned
- * in an array.
- *
- * Parameters:
- *   hwndTB: Handle to the toolbar.
- *   index: Index of the button to retrieve information about.
- *
- * Returns:
- *   An array containing the following elements:
- *   1. The bitmap index of the button.
- *   2. The command ID of the button.
- *   3. A logical value indicating if the button is a separator.
- *   4. A logical value indicating if the button is enabled.
- */
 HB_FUNC( GETBUTTONBAR )
 {
-   TBBUTTON lpBtn;                     // Structure to receive button information
-   BOOL     lSep;                      // Flag indicating if the button is a separator
-   BOOL     lEnable;                   // Flag indicating if the button is enabled
+   TBBUTTON lpBtn;
+   BOOL     lSep, lEnable;
 
-   // Retrieve information about the specified button
-   SendMessage( hmg_par_raw_HWND( 1 ), TB_GETBUTTON, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) & lpBtn );
+   SendMessage( hmg_par_raw_HWND( 1 ), TB_GETBUTTON, ( WPARAM ) hb_parni( 2 ), ( LPARAM ) &lpBtn );
 
-   // Determine if the button is a separator
-   lSep = ( lpBtn.fsStyle & TBSTYLE_SEP ) ? TRUE : FALSE;
-
-   // Determine if the button is enabled
+   lSep    = ( lpBtn.fsStyle & TBSTYLE_SEP ) ? TRUE : FALSE;
    lEnable = ( lpBtn.fsState & TBSTATE_ENABLED ) ? TRUE : FALSE;
 
-   // Prepare to return an array with 4 elements
    hb_reta( 4 );
-
-   // Store the button information in the array
-   HB_STORNI( lpBtn.iBitmap, -1, 1 );  // Bitmap index of the button
-   HB_STORNI( lpBtn.idCommand, -1, 2 );   // Command ID of the button
-   HB_STORL( lSep, -1, 3 );               // Logical value indicating if the button is a separator
-   HB_STORL( lEnable, -1, 4 );            // Logical value indicating if the button is enabled
+   HB_STORNI( lpBtn.iBitmap,   -1, 1 );
+   HB_STORNI( lpBtn.idCommand, -1, 2 );
+   HB_STORL( lSep,    -1, 3 );
+   HB_STORL( lEnable, -1, 4 );
 }
 
-/*
- * FUNCTION: GETIMAGELIST
- *
- * Retrieves an image from an image list associated with a toolbar.
- *
- * This function gets a specific image from the image list of a toolbar and registers
- * the image as a resource. The handle to the image is then returned.
- *
- * Parameters:
- *   hwndTB: Handle to the toolbar.
- *   index: Index of the image to retrieve.
- *
- * Returns:
- *   The handle to the retrieved image.
- */
 HB_FUNC( GETIMAGELIST )
 {
-   HIMAGELIST  himl;       // Handle to the image list
-   HBITMAP     himage;     // Handle to the image
-   IMAGEINFO   ImageInfo;  // Structure to receive image information
+   HIMAGELIST himl;
+   HBITMAP    himage;
+   IMAGEINFO  ImageInfo;
 
-   // Get the handle to the image list associated with the toolbar
    himl = ( HIMAGELIST ) SendMessage( hmg_par_raw_HWND( 1 ), TB_GETIMAGELIST, 0, 0 );
-
-   // Retrieve information about the specified image
    ImageList_GetImageInfo( himl, hmg_par_INT( 2 ), &ImageInfo );
-
-   // Get the handle to the image
    himage = ImageInfo.hbmImage;
 
-   // Register the image as a resource
    RegisterResource( himage, "BMP" );
-
-   // Return the handle to the image
    hmg_ret_raw_HANDLE( himage );
 }
 
-/*
- * FUNCTION: SETCHEVRONIMAGE
- *
- * Sets the bitmaps for a menu item in a menu.
- *
- * This function sets both the normal and selected bitmaps for a specified menu item.
- *
- * Parameters:
- *   hMenu: Handle to the menu.
- *   item: Identifier of the menu item.
- *   himage: Handle to the bitmap to set.
- *
- * Returns:
- *   None.
- */
 HB_FUNC( SETCHEVRONIMAGE )
 {
-   HBITMAP  himage = hmg_par_raw_HBITMAP( 3 );  // Handle to the bitmap
-
-   // Set the bitmaps for the specified menu item
+   HBITMAP himage = hmg_par_raw_HBITMAP( 3 );
    SetMenuItemBitmaps( hmg_par_raw_HMENU( 1 ), hb_parni( 2 ), MF_BYCOMMAND, himage, himage );
 }
 
-/*
- * FUNCTION: DESTROYMENU
- *
- * Destroys a specified menu and frees any memory that the menu occupies.
- *
- * Parameters:
- *   hMenu: Handle to the menu to destroy.
- *
- * Returns:
- *   None.
- */
 HB_FUNC( DESTROYMENU )
 {
-   // Destroy the specified menu
    DestroyMenu( hmg_par_raw_HMENU( 1 ) );
 }
 
-/*
- * FUNCTION: ADJUSTFLOATTOOLBAR
- *
- * Adjusts the size and position of a floating toolbar.
- *
- * This function calculates the appropriate size and position for a floating toolbar
- * and moves it to the calculated position.
- *
- * Parameters:
- *   hwndParent: Handle to the parent window.
- *   hwndTB: Handle to the toolbar window.
- *   hwndFloatTB: Handle to the floating toolbar window.
- *
- * Returns:
- *   None.
- */
+/*--------------------------------------------------------------------*/
+/*  Floating toolbar helpers                                          */
+/*--------------------------------------------------------------------*/
 HB_FUNC( ADJUSTFLOATTOOLBAR )
 {
-   HWND  hwndTB;                                   // Handle to the toolbar window
-   RECT  rc;                                       // Rectangle structure for button dimensions
-   int   nbuttons;                                 // Number of buttons in the toolbar
-   int   height;                                   // Calculated height for the toolbar window
-   int   width;                                    // Calculated width for the toolbar window
-   POINT pt;                                       // Point structure for initial position
+   HWND  hwndTB;
+   RECT  rc;
+   int   nbuttons, height, width;
+   POINT pt;
 
-   // Get the handle to the toolbar window
    hwndTB = hmg_par_raw_HWND( 3 );
 
-   // Retrieve the dimensions of a button in the toolbar
-   SendMessage( hwndTB, TB_GETITEMRECT, 0, ( LPARAM ) & rc );
-
-   // Get the number of buttons in the toolbar
+   SendMessage( hwndTB, TB_GETITEMRECT, 0, ( LPARAM ) &rc );
    nbuttons = ( int ) SendMessage( hwndTB, TB_BUTTONCOUNT, 0, 0 );
 
-   // Calculate the height of the toolbar window
-   height = rc.bottom + GetSystemMetrics( SM_CYCAPTION ) + GetSystemMetrics( SM_CYFRAME ) + 2 * GetSystemMetrics( SM_CYDLGFRAME );
+   height  = rc.bottom + GetSystemMetrics( SM_CYCAPTION ) + GetSystemMetrics( SM_CYFRAME )
+           + 2 * GetSystemMetrics( SM_CYDLGFRAME );
    height += 2 * GetSystemMetrics( SM_CYBORDER );
 
-   // Calculate the width of the toolbar window
-   width = ( nbuttons ) * rc.right;
+   width  = nbuttons * rc.right;
    width += 2 * GetSystemMetrics( SM_CXDLGFRAME );
 
-   // Set the initial position for the toolbar window
    pt.x = pt.y = 50;
+   MapWindowPoints( hmg_par_raw_HWND( 1 ), HWND_DESKTOP, ( LPPOINT ) &pt, 1 );
 
-   // Convert the initial position from parent window coordinates to screen coordinates
-   MapWindowPoints( hmg_par_raw_HWND( 1 ), HWND_DESKTOP, ( LPPOINT ) & pt, 1 );
-
-   // Move the toolbar window to the calculated position and size
    MoveWindow( hmg_par_raw_HWND( 2 ), pt.x, pt.y, width, height, TRUE );
 }
 
-/*
- * FUNCTION: ResizeToolbar
- *
- * Resizes a toolbar to fit within a specified width.
- *
- * This function calculates the number of rows needed for the toolbar buttons to fit
- * within the specified width and adjusts the toolbar accordingly.
- *
- * Parameters:
- *   hwndTB: Handle to the toolbar window.
- *   widthTb: The width within which the toolbar should fit.
- *
- * Returns:
- *   1 if the toolbar was successfully resized, 0 otherwise.
- */
+/* Fixed ResizeToolbar – uses formal parameters only. */
 int ResizeToolbar( HWND hwndTB, int widthTb )
 {
-   RECT  rcb, rc;                                  // Rectangle structures for window dimensions
-   int   n, width, height, nrow;                   // Variables for calculations
-   HWND  hwndParent;                               // Handle to the parent window
-   DWORD style;                                    // Window style
-   int   nButtons, bwidth, nBtnRow;                // Variables for button calculations
-   int   heightTB;                                 // Current height of the toolbar
+   RECT  rcb, rc;
+   int   n, width, height, nrow;
+   HWND  hwndParent;
+   DWORD style;
+   int   nButtons, bwidth, nBtnRow;
+   int   heightTB;
 
-   // Retrieve the handle to the toolbar window and the target width
-   hwndTB = hmg_par_raw_HWND( 1 );
-   widthTb = hb_parni( 2 );
+   if( !hwndTB || widthTb <= 0 )
+      return 0;
 
-   // Get the dimensions of a button in the toolbar
-   SendMessage( hwndTB, TB_GETITEMRECT, 0, ( LPARAM ) & rc );
+   SendMessage( hwndTB, TB_GETITEMRECT, 0, ( LPARAM ) &rc );
    bwidth = rc.right;
 
-   // Check if the target width is less than the button width
    if( widthTb < bwidth )
-   {
       return 0;
-   }
 
-   // Get the current window rectangle of the toolbar
    GetWindowRect( hwndTB, &rc );
    heightTB = rc.bottom - rc.top;
 
-   // Get the number of buttons in the toolbar
    nButtons = ( int ) SendMessage( hwndTB, TB_BUTTONCOUNT, 0, 0 );
-
-   // Initialize the rectangle structure for calculations
    memset( &rcb, 0, sizeof( RECT ) );
 
-   // Calculate the number of buttons that can fit in a single row
    if( bwidth > 0 )
-   {
-      n = widthTb / ( bwidth );
-   }
+      n = widthTb / bwidth;
    else
-   {
       return 0;
-   }
 
-   // Calculate the number of rows needed
-   if( nButtons % n == 0 )
-   {
-      nrow = nButtons / n;
-   }
-   else
-   {
-      nrow = nButtons / n + 1;
-   }
+   nrow = ( nButtons % n == 0 ) ? ( nButtons / n ) : ( nButtons / n + 1 );
 
-   // Set the number of rows and adjust the toolbar size
-   SendMessage( hwndTB, TB_SETROWS, ( WPARAM ) MAKEWPARAM( nrow, TRUE ), ( LPARAM ) & rcb );
+   SendMessage( hwndTB, TB_SETROWS, ( WPARAM ) MAKEWPARAM( nrow, TRUE ), ( LPARAM ) &rcb );
    SendMessage( hwndTB, TB_AUTOSIZE, 0, 0 );
 
-   // Get the handle to the parent window and its style
    hwndParent = GetParent( hwndTB );
    style = GetWindowLong( hwndParent, GWL_STYLE );
 
-   // Adjust the window rectangle for the parent window style
    AdjustWindowRect( &rcb, style, 0 );
+   MapWindowPoints( hwndParent, HWND_DESKTOP, ( LPPOINT ) &rcb, 2 );
 
-   // Convert the rectangle coordinates from parent window coordinates to screen coordinates
-   MapWindowPoints( hwndParent, HWND_DESKTOP, ( LPPOINT ) & rcb, 2 );
-
-   // Calculate the number of buttons per row
-   nBtnRow = nButtons / ( nrow );
+   nBtnRow = nButtons / nrow;
    if( nrow > 1 )
-   {
       nBtnRow += nButtons & 1;
-   }
 
-   // Calculate the new width and height for the parent window
-   width = nBtnRow * bwidth;
+   width  = nBtnRow * bwidth;
    width += 2 * GetSystemMetrics( SM_CXDLGFRAME );
    width += 2 * GetSystemMetrics( SM_CXBORDER );
    height = rcb.bottom - rcb.top;
    height += 2 * GetSystemMetrics( SM_CYBORDER );
 
-   // Move the parent window if the size has changed
-   if( !( width == widthTb ) || !( height == heightTB ) )
-   {
+   if( width != widthTb || height != heightTB )
       MoveWindow( hwndParent, rcb.left, rcb.top, width, height, TRUE );
-   }
 
    return 1;
 }
 
-/*
- * FUNCTION: RESIZEFLOATTOOLBAR
- *
- * Resizes a floating toolbar if it is not already in the process of being resized.
- *
- * This function checks if the toolbar is already being resized to avoid recursive calls
- * and then calls the ResizeToolbar function to resize the toolbar.
- *
- * Parameters:
- *   hwndTB: Handle to the toolbar window.
- *   widthTb: The width within which the toolbar should fit.
- *
- * Returns:
- *   HB_TRUE if the toolbar was successfully resized, HB_FALSE otherwise.
- */
 HB_FUNC( RESIZEFLOATTOOLBAR )
 {
-   HWND  hwndTB = hmg_par_raw_HWND( 1 );           // Handle to the toolbar window
-   int   widthTb = hb_parni( 2 );                  // Target width for the toolbar
+   HWND hwndTB  = hmg_par_raw_HWND( 1 );
+   int  widthTb = hb_parni( 2 );
 
-   // Check if the toolbar is already being resized
    if( isInSizeMsg )
    {
       hb_retl( HB_FALSE );
       return;
    }
 
-   // Set the flag to indicate that the toolbar is being resized
    isInSizeMsg = 1;
 
-   // Resize the toolbar if the handle is valid
    if( hwndTB )
-   {
       ResizeToolbar( hwndTB, widthTb );
-   }
 
-   // Reset the flag to indicate that the toolbar is no longer being resized
    isInSizeMsg = 0;
-
-   // Return success status
    hb_retl( HB_TRUE );
 }
 
-/*
- * FUNCTION: TOOLBAREXCUSTFUNC
- *
- * Handles customization notifications for a toolbar.
- *
- * This function processes various notifications related to toolbar customization,
- * such as beginning and ending adjustments, getting button information, and resetting the toolbar.
- *
- * Parameters:
- *   Msg: The message being processed.
- *   lParam: LPARAM value containing additional message information.
- *
- * Returns:
- *   HB_TRUE if the notification was handled successfully, HB_FALSE otherwise.
- */
+/*--------------------------------------------------------------------*/
+/*  Customization notification handler                                */
+/*--------------------------------------------------------------------*/
 HB_FUNC( TOOLBAREXCUSTFUNC )
 {
-   TBBUTTON    lpBtn;                              // Structure for button information
-   UINT        Msg = hmg_par_UINT( 2 );            // Message being processed
-   LPARAM      lParam = hmg_par_raw_LPARAM( 4 );   // Additional message information
-   LPTBNOTIFY  lpTB = ( LPTBNOTIFY ) lParam;       // Pointer to the TBNOTIFY structure
-   int         i; // Loop counter
+   TBBUTTON   lpBtn;
+   UINT       Msg    = hmg_par_UINT( 2 );
+   LPARAM     lParam = hmg_par_raw_LPARAM( 4 );
+   LPTBNOTIFY lpTB   = ( LPTBNOTIFY ) lParam;
+   int        i;
 
-   // Process the message based on its type
    switch( Msg )
    {
       case WM_NOTIFY:
-         // Handle different notification codes
          switch( ( ( LPNMHDR ) lParam )->code )
          {
             case TBN_BEGINADJUST:
-               // Start customizing the toolbar: save the current button count and button information
                nResetCount = ( int ) SendMessage( lpTB->hdr.hwndFrom, TB_BUTTONCOUNT, 0, 0 );
                buttonCount = nResetCount;
                lpSaveButtons = ( LPTBBUTTON ) GlobalAlloc( GPTR, sizeof( TBBUTTON ) * nResetCount );
 
-               // Save information for each button
                for( i = 0; i < nResetCount; i++ )
-               {
                   SendMessage( lpTB->hdr.hwndFrom, TB_GETBUTTON, i, ( LPARAM ) ( lpSaveButtons + i ) );
-               }
 
                hb_retl( HB_TRUE );
                break;
 
             case TBN_GETBUTTONINFO:
-               // Retrieve information for a specific button
-               {
-                  LPTBNOTIFY  lpTbNotify = ( LPTBNOTIFY ) lParam;
+            {
+               LPTBNOTIFY lpTbNotify = ( LPTBNOTIFY ) lParam;
 
-                  if( lpTbNotify->iItem >= buttonCount || lpTbNotify->iItem < 0 )
-                  {
-                     hb_retl( HB_FALSE );
-                  }
-                  else
-                  {
-                     SendMessage( lpTB->hdr.hwndFrom, TB_GETBUTTON, lpTbNotify->iItem, ( LPARAM ) & lpBtn );
-                     lpTbNotify->tbButton = lpSaveButtons[lpTbNotify->iItem];
-                     hb_retl( HB_TRUE );
-                  }
+               if( lpTbNotify->iItem >= buttonCount || lpTbNotify->iItem < 0 )
+               {
+                  hb_retl( HB_FALSE );
                }
-               break;
-
-            case TBN_RESET:
-               // Reset the toolbar to its original state
+               else
                {
-                  int   nCount;
-
-                  nCount = ( int ) SendMessage( lpTB->hdr.hwndFrom, TB_BUTTONCOUNT, 0, 0 );
-
-                  // Remove all buttons
-                  for( i = nCount - 1; i >= 0; i-- )
-                  {
-                     SendMessage( lpTB->hdr.hwndFrom, TB_DELETEBUTTON, i, 0 );
-                  }
-
-                  // Restore the original buttons
-                  SendMessage( lpTB->hdr.hwndFrom, TB_ADDBUTTONS, ( WPARAM ) nResetCount, ( LPARAM ) lpSaveButtons );
+                  SendMessage( lpTB->hdr.hwndFrom, TB_GETBUTTON, lpTbNotify->iItem, ( LPARAM ) &lpBtn );
+                  lpTbNotify->tbButton = lpSaveButtons[ lpTbNotify->iItem ];
                   hb_retl( HB_TRUE );
                }
-               break;
+            }
+            break;
+
+            case TBN_RESET:
+            {
+               int nCount = ( int ) SendMessage( lpTB->hdr.hwndFrom, TB_BUTTONCOUNT, 0, 0 );
+
+               for( i = nCount - 1; i >= 0; i-- )
+                  SendMessage( lpTB->hdr.hwndFrom, TB_DELETEBUTTON, i, 0 );
+
+               SendMessage( lpTB->hdr.hwndFrom, TB_ADDBUTTONS,
+                            ( WPARAM ) nResetCount, ( LPARAM ) lpSaveButtons );
+               hb_retl( HB_TRUE );
+            }
+            break;
 
             case TBN_ENDADJUST:
-               // End customizing the toolbar: free the allocated memory for saved buttons
                GlobalFree( ( HGLOBAL ) lpSaveButtons );
                hb_retl( HB_TRUE );
                break;
 
             default:
-               // Notification code not handled
                hb_retl( HB_FALSE );
          }
+         break;
+
+      default:
+         hb_retl( HB_FALSE );
    }
 }

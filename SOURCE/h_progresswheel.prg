@@ -50,24 +50,20 @@ FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
 #ifdef __XHARBOUR__
 #define __MINIPRINT__
+
 #endif
 
 #include "hmg.ch"
 
 #ifndef HMG_LEGACY_OFF
 #undef _BT_
+
 #endif
 
 #ifdef _BT_
 #include "i_winuser.ch"
 
-#define Left       aRect[1]
-#define Right      aRect[2]
-#define Top        aRect[3]
-#define Bottom     aRect[4]
-
 STATIC hGradient
-STATIC aRect := { 0, 0, 0, 0 }
 
 *------------------------------------------------------------------------------*
 FUNCTION _DefineProgressWheel ( cControlName, cParentForm, nCol, nRow, nWidth, ;
@@ -132,9 +128,11 @@ FUNCTION _DefineProgressWheel ( cControlName, cParentForm, nCol, nRow, nWidth, ;
    k := _GetControlFree()
 
 #ifdef _NAMES_LIST_
-   _SetNameList( mVar , k )
+   _SetNameList( mVar, k )
+
 #else
-   Public &mVar. := k
+   PUBLIC &mVar. := k
+
 #endif
 
    _HMG_aControlType[ k ] := "PROGRESSWHEEL"
@@ -254,7 +252,7 @@ PROCEDURE PW_SetShowText( cControlName, cParentForm, Value )
    LOCAL i := GetControlIndex ( cControlName, cParentForm )
 
    IF ISBLOCK( Value )
-      _HMG_aControlCaption[ i ] := Value
+      _HMG_aControlCaption[ i ] := VALUE
       BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], ;
          _HMG_aControlWidth[ i ], _HMG_aControlHeight[ i ], .F. )
    ENDIF
@@ -262,15 +260,15 @@ PROCEDURE PW_SetShowText( cControlName, cParentForm, Value )
 RETURN
 
 *------------------------------------------------------------------------------*
-PROCEDURE PW_SetColorDoneMin( cControlName, cParentForm, Value, lErase )
+PROCEDURE PW_SetColorDoneMin( cControlName, cParentForm, VALUE, lErase )
 *------------------------------------------------------------------------------*
 
    LOCAL nParentFormHandle := GetFormHandle ( cParentForm )
    LOCAL i := GetControlIndex ( cControlName, cParentForm )
    LOCAL n := _HMG_aControlMiscData1[ i ]
    LOCAL cImageName := _HMG_aControlProcedures[ i ]
-   LOCAL Width := _HMG_aControlWidth[ i ]
-   LOCAL Height := _HMG_aControlHeight[ i ]
+   LOCAL WIDTH := _HMG_aControlWidth[ i ]
+   LOCAL HEIGHT := _HMG_aControlHeight[ i ]
    LOCAL StartAngle := _HMG_aControlInputMask[ i ]
    LOCAL InnerSize := _HMG_aControlSpacing[ i ]
    LOCAL GradientMode := _HMG_aControlPicture[ i ]
@@ -285,32 +283,32 @@ PROCEDURE PW_SetColorDoneMin( cControlName, cParentForm, Value, lErase )
    LOCAL ColorDoneMin := _HMG_aControlFontColor[ i ][ 1 ]
 
    IF IsArrayRGB ( Value )
-      Value := HMG_RGB2n( Value )
+      VALUE := HMG_RGB2n( Value )
    ENDIF
-   IF ColorDoneMin <> Value
-      _HMG_aControlFontColor[ i ][ 1 ] := Value
-      UpdateAngleGradientBrush( GradientMode, Width, Height, StartAngle, ColorDoneMin, ColorDoneMax )
+   IF ColorDoneMin <> VALUE
+      _HMG_aControlFontColor[ i ][ 1 ] := VALUE
+      UpdateAngleGradientBrush( GradientMode, WIDTH, HEIGHT, StartAngle, ColorDoneMin, ColorDoneMax )
       _HMG_aFormGraphTasks[ GetFormIndex ( cParentForm ) ][ n ] := ;
-         {|| ProgressWheelPaint( cParentForm, cImageName, Width, Height, Position, ;
+         {|| ProgressWheelPaint( cParentForm, cImageName, WIDTH, HEIGHT, Position, ;
          StartAngle, InnerSize, GradientMode, cText, ShowText, Min, Max, ;
-         Value, ColorDoneMax, ColorRemain, ColorInner ) }
+         VALUE, ColorDoneMax, ColorRemain, ColorInner ) }
       IF PCount() == 3 .OR. ISLOGICAL( lErase ) .AND. lErase
-         BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], Width, Height, hb_defaultValue( lErase, .F. ) )
+         BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], WIDTH, HEIGHT, hb_defaultValue( lErase, .F. ) )
       ENDIF
    ENDIF
 
 RETURN
 
 *------------------------------------------------------------------------------*
-PROCEDURE PW_SetColorDoneMax( cControlName, cParentForm, Value, lErase )
+PROCEDURE PW_SetColorDoneMax( cControlName, cParentForm, VALUE, lErase )
 *------------------------------------------------------------------------------*
 
    LOCAL nParentFormHandle := GetFormHandle ( cParentForm )
    LOCAL i := GetControlIndex ( cControlName, cParentForm )
    LOCAL n := _HMG_aControlMiscData1[ i ]
    LOCAL cImageName := _HMG_aControlProcedures[ i ]
-   LOCAL Width := _HMG_aControlWidth[ i ]
-   LOCAL Height := _HMG_aControlHeight[ i ]
+   LOCAL WIDTH := _HMG_aControlWidth[ i ]
+   LOCAL HEIGHT := _HMG_aControlHeight[ i ]
    LOCAL StartAngle := _HMG_aControlInputMask[ i ]
    LOCAL InnerSize := _HMG_aControlSpacing[ i ]
    LOCAL GradientMode := _HMG_aControlPicture[ i ]
@@ -325,32 +323,32 @@ PROCEDURE PW_SetColorDoneMax( cControlName, cParentForm, Value, lErase )
    LOCAL ColorDoneMax := _HMG_aControlFontColor[ i ][ 2 ]
 
    IF IsArrayRGB ( Value )
-      Value := HMG_RGB2n( Value )
+      VALUE := HMG_RGB2n( Value )
    ENDIF
-   IF ColorDoneMax <> Value
-      _HMG_aControlFontColor[ i ][ 2 ] := Value
-      UpdateAngleGradientBrush( GradientMode, Width, Height, StartAngle, ColorDoneMin, ColorDoneMax )
+   IF ColorDoneMax <> VALUE
+      _HMG_aControlFontColor[ i ][ 2 ] := VALUE
+      UpdateAngleGradientBrush( GradientMode, WIDTH, HEIGHT, StartAngle, ColorDoneMin, ColorDoneMax )
       _HMG_aFormGraphTasks[ GetFormIndex ( cParentForm ) ][ n ] := ;
-         {|| ProgressWheelPaint( cParentForm, cImageName, Width, Height, Position, ;
+         {|| ProgressWheelPaint( cParentForm, cImageName, WIDTH, HEIGHT, Position, ;
          StartAngle, InnerSize, GradientMode, cText, ShowText, Min, Max, ;
-         ColorDoneMin, Value, ColorRemain, ColorInner ) }
+         ColorDoneMin, VALUE, ColorRemain, ColorInner ) }
       IF PCount() == 3 .OR. ISLOGICAL( lErase ) .AND. lErase
-         BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], Width, Height, hb_defaultValue( lErase, .F. ) )
+         BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], WIDTH, HEIGHT, hb_defaultValue( lErase, .F. ) )
       ENDIF
    ENDIF
 
 RETURN
 
 *------------------------------------------------------------------------------*
-PROCEDURE PW_SetColorRemain( cControlName, cParentForm, Value, lErase )
+PROCEDURE PW_SetColorRemain( cControlName, cParentForm, VALUE, lErase )
 *------------------------------------------------------------------------------*
 
    LOCAL nParentFormHandle := GetFormHandle ( cParentForm )
    LOCAL i := GetControlIndex ( cControlName, cParentForm )
    LOCAL n := _HMG_aControlMiscData1[ i ]
    LOCAL cImageName := _HMG_aControlProcedures[ i ]
-   LOCAL Width := _HMG_aControlWidth[ i ]
-   LOCAL Height := _HMG_aControlHeight[ i ]
+   LOCAL WIDTH := _HMG_aControlWidth[ i ]
+   LOCAL HEIGHT := _HMG_aControlHeight[ i ]
    LOCAL StartAngle := _HMG_aControlInputMask[ i ]
    LOCAL InnerSize := _HMG_aControlSpacing[ i ]
    LOCAL GradientMode := _HMG_aControlPicture[ i ]
@@ -365,32 +363,32 @@ PROCEDURE PW_SetColorRemain( cControlName, cParentForm, Value, lErase )
    LOCAL ColorRemain := _HMG_aControlBkColor[ i ][ 1 ]
 
    IF IsArrayRGB ( Value )
-      Value := HMG_RGB2n( Value )
+      VALUE := HMG_RGB2n( Value )
    ENDIF
-   IF ColorRemain <> Value
-      _HMG_aControlBkColor[ i ][ 1 ] := Value
-      UpdateAngleGradientBrush( GradientMode, Width, Height, StartAngle, ColorDoneMin, ColorDoneMax )
+   IF ColorRemain <> VALUE
+      _HMG_aControlBkColor[ i ][ 1 ] := VALUE
+      UpdateAngleGradientBrush( GradientMode, WIDTH, HEIGHT, StartAngle, ColorDoneMin, ColorDoneMax )
       _HMG_aFormGraphTasks[ GetFormIndex ( cParentForm ) ][ n ] := ;
-         {|| ProgressWheelPaint( cParentForm, cImageName, Width, Height, Position, ;
+         {|| ProgressWheelPaint( cParentForm, cImageName, WIDTH, HEIGHT, Position, ;
          StartAngle, InnerSize, GradientMode, cText, ShowText, Min, Max, ;
-         ColorDoneMin, ColorDoneMax, Value, ColorInner ) }
+         ColorDoneMin, ColorDoneMax, VALUE, ColorInner ) }
       IF PCount() == 3 .OR. ISLOGICAL( lErase ) .AND. lErase
-         BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], Width, Height, hb_defaultValue( lErase, .F. ) )
+         BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], WIDTH, HEIGHT, hb_defaultValue( lErase, .F. ) )
       ENDIF
    ENDIF
 
 RETURN
 
 *------------------------------------------------------------------------------*
-PROCEDURE PW_SetColorInner( cControlName, cParentForm, Value, lErase )
+PROCEDURE PW_SetColorInner( cControlName, cParentForm, VALUE, lErase )
 *------------------------------------------------------------------------------*
 
    LOCAL nParentFormHandle := GetFormHandle ( cParentForm )
    LOCAL i := GetControlIndex ( cControlName, cParentForm )
    LOCAL n := _HMG_aControlMiscData1[ i ]
    LOCAL cImageName := _HMG_aControlProcedures[ i ]
-   LOCAL Width := _HMG_aControlWidth[ i ]
-   LOCAL Height := _HMG_aControlHeight[ i ]
+   LOCAL WIDTH := _HMG_aControlWidth[ i ]
+   LOCAL HEIGHT := _HMG_aControlHeight[ i ]
    LOCAL StartAngle := _HMG_aControlInputMask[ i ]
    LOCAL InnerSize := _HMG_aControlSpacing[ i ]
    LOCAL GradientMode := _HMG_aControlPicture[ i ]
@@ -405,32 +403,32 @@ PROCEDURE PW_SetColorInner( cControlName, cParentForm, Value, lErase )
    LOCAL ColorInner := _HMG_aControlBkColor[ i ][ 2 ]
 
    IF IsArrayRGB ( Value )
-      Value := HMG_RGB2n( Value )
+      VALUE := HMG_RGB2n( Value )
    ENDIF
-   IF ColorInner <> Value
-      _HMG_aControlBkColor[ i ][ 2 ] := Value
-      UpdateAngleGradientBrush( GradientMode, Width, Height, StartAngle, ColorDoneMin, ColorDoneMax )
+   IF ColorInner <> VALUE
+      _HMG_aControlBkColor[ i ][ 2 ] := VALUE
+      UpdateAngleGradientBrush( GradientMode, WIDTH, HEIGHT, StartAngle, ColorDoneMin, ColorDoneMax )
       _HMG_aFormGraphTasks[ GetFormIndex ( cParentForm ) ][ n ] := ;
-         {|| ProgressWheelPaint( cParentForm, cImageName, Width, Height, Position, ;
+         {|| ProgressWheelPaint( cParentForm, cImageName, WIDTH, HEIGHT, Position, ;
          StartAngle, InnerSize, GradientMode, cText, ShowText, Min, Max, ;
          ColorDoneMin, ColorDoneMax, ColorRemain, Value ) }
       IF PCount() == 3 .OR. ISLOGICAL( lErase ) .AND. lErase
-         BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], Width, Height, hb_defaultValue( lErase, .F. ) )
+         BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], WIDTH, HEIGHT, hb_defaultValue( lErase, .F. ) )
       ENDIF
    ENDIF
 
 RETURN
 
 *------------------------------------------------------------------------------*
-PROCEDURE PW_SetStartAngle( cControlName, cParentForm, Value, lErase )
+PROCEDURE PW_SetStartAngle( cControlName, cParentForm, VALUE, lErase )
 *------------------------------------------------------------------------------*
 
    LOCAL nParentFormHandle := GetFormHandle ( cParentForm )
    LOCAL i := GetControlIndex ( cControlName, cParentForm )
    LOCAL n := _HMG_aControlMiscData1[ i ]
    LOCAL cImageName := _HMG_aControlProcedures[ i ]
-   LOCAL Width := _HMG_aControlWidth[ i ]
-   LOCAL Height := _HMG_aControlHeight[ i ]
+   LOCAL WIDTH := _HMG_aControlWidth[ i ]
+   LOCAL HEIGHT := _HMG_aControlHeight[ i ]
    LOCAL InnerSize := _HMG_aControlSpacing[ i ]
    LOCAL GradientMode := _HMG_aControlPicture[ i ]
    LOCAL cText := _HMG_aControlCaption[ i ]
@@ -443,35 +441,35 @@ PROCEDURE PW_SetStartAngle( cControlName, cParentForm, Value, lErase )
    LOCAL Max := _HMG_aControlRangeMax[ i ]
    LOCAL Position := _HMG_aControlValue[ i ]
    LOCAL StartAngle := _HMG_aControlInputMask[ i ]
-   LOCAL V := Value
+   LOCAL V := VALUE
 
    IF V < 0
       V := 0
    ELSEIF V > 359
-       V := 359
+      V := 359
    ENDIF
    IF StartAngle <> V
       _HMG_aControlInputMask[ i ] := V
-      UpdateAngleGradientBrush( GradientMode, Width, Height, StartAngle, ColorDoneMin, ColorDoneMax )
+      UpdateAngleGradientBrush( GradientMode, WIDTH, HEIGHT, StartAngle, ColorDoneMin, ColorDoneMax )
       _HMG_aFormGraphTasks[ GetFormIndex ( cParentForm ) ][ n ] := ;
-         {|| ProgressWheelPaint( cParentForm, cImageName, Width, Height, Position, ;
+         {|| ProgressWheelPaint( cParentForm, cImageName, WIDTH, HEIGHT, Position, ;
          V, InnerSize, GradientMode, cText, ShowText, Min, Max, ;
          ColorDoneMin, ColorDoneMax, ColorRemain, ColorInner ) }
-      BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], Width, Height, hb_defaultValue( lErase, .F. ) )
+      BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], WIDTH, HEIGHT, hb_defaultValue( lErase, .F. ) )
    ENDIF
 
 RETURN
 
 *------------------------------------------------------------------------------*
-PROCEDURE PW_SetMin( cControlName, cParentForm, Value, lErase )
+PROCEDURE PW_SetMin( cControlName, cParentForm, VALUE, lErase )
 *------------------------------------------------------------------------------*
 
    LOCAL nParentFormHandle := GetFormHandle ( cParentForm )
    LOCAL i := GetControlIndex ( cControlName, cParentForm )
    LOCAL n := _HMG_aControlMiscData1[ i ]
    LOCAL cImageName := _HMG_aControlProcedures[ i ]
-   LOCAL Width := _HMG_aControlWidth[ i ]
-   LOCAL Height := _HMG_aControlHeight[ i ]
+   LOCAL WIDTH := _HMG_aControlWidth[ i ]
+   LOCAL HEIGHT := _HMG_aControlHeight[ i ]
    LOCAL StartAngle := _HMG_aControlInputMask[ i ]
    LOCAL InnerSize := _HMG_aControlSpacing[ i ]
    LOCAL GradientMode := _HMG_aControlPicture[ i ]
@@ -484,7 +482,7 @@ PROCEDURE PW_SetMin( cControlName, cParentForm, Value, lErase )
    LOCAL Min := _HMG_aControlRangeMin[ i ]
    LOCAL Max := _HMG_aControlRangeMax[ i ]
    LOCAL Position := _HMG_aControlValue[ i ]
-   LOCAL V := Value
+   LOCAL V := VALUE
 
    IF V >= Max
       V := Max - 1
@@ -495,26 +493,26 @@ PROCEDURE PW_SetMin( cControlName, cParentForm, Value, lErase )
       IF Position < Min
          _HMG_aControlValue[ i ] := Position := Min
       ENDIF
-      UpdateAngleGradientBrush( GradientMode, Width, Height, StartAngle, ColorDoneMin, ColorDoneMax )
+      UpdateAngleGradientBrush( GradientMode, WIDTH, HEIGHT, StartAngle, ColorDoneMin, ColorDoneMax )
       _HMG_aFormGraphTasks[ GetFormIndex ( cParentForm ) ][ n ] := ;
-         {|| ProgressWheelPaint( cParentForm, cImageName, Width, Height, Position, ;
+         {|| ProgressWheelPaint( cParentForm, cImageName, WIDTH, HEIGHT, Position, ;
          StartAngle, InnerSize, GradientMode, cText, ShowText, Min, Max, ;
          ColorDoneMin, ColorDoneMax, ColorRemain, ColorInner ) }
-      BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], Width, Height, hb_defaultValue( lErase, .F. ) )
+      BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], WIDTH, HEIGHT, hb_defaultValue( lErase, .F. ) )
    ENDIF
 
 RETURN
 
 *------------------------------------------------------------------------------*
-PROCEDURE PW_SetMax( cControlName, cParentForm, Value, lErase )
+PROCEDURE PW_SetMax( cControlName, cParentForm, VALUE, lErase )
 *------------------------------------------------------------------------------*
 
    LOCAL nParentFormHandle := GetFormHandle ( cParentForm )
    LOCAL i := GetControlIndex ( cControlName, cParentForm )
    LOCAL n := _HMG_aControlMiscData1[ i ]
    LOCAL cImageName := _HMG_aControlProcedures[ i ]
-   LOCAL Width := _HMG_aControlWidth[ i ]
-   LOCAL Height := _HMG_aControlHeight[ i ]
+   LOCAL WIDTH := _HMG_aControlWidth[ i ]
+   LOCAL HEIGHT := _HMG_aControlHeight[ i ]
    LOCAL StartAngle := _HMG_aControlInputMask[ i ]
    LOCAL InnerSize := _HMG_aControlSpacing[ i ]
    LOCAL GradientMode := _HMG_aControlPicture[ i ]
@@ -527,7 +525,7 @@ PROCEDURE PW_SetMax( cControlName, cParentForm, Value, lErase )
    LOCAL Min := _HMG_aControlRangeMin[ i ]
    LOCAL Max := _HMG_aControlRangeMax[ i ]
    LOCAL Position := _HMG_aControlValue[ i ]
-   LOCAL V := Value
+   LOCAL V := VALUE
 
    IF V <= Min
       V := Min + 1
@@ -538,26 +536,26 @@ PROCEDURE PW_SetMax( cControlName, cParentForm, Value, lErase )
       IF Position > Max
          _HMG_aControlValue[ i ] := Position := Max
       ENDIF
-      UpdateAngleGradientBrush( GradientMode, Width, Height, StartAngle, ColorDoneMin, ColorDoneMax )
+      UpdateAngleGradientBrush( GradientMode, WIDTH, HEIGHT, StartAngle, ColorDoneMin, ColorDoneMax )
       _HMG_aFormGraphTasks[ GetFormIndex ( cParentForm ) ][ n ] := ;
-         {|| ProgressWheelPaint( cParentForm, cImageName, Width, Height, Position, ;
+         {|| ProgressWheelPaint( cParentForm, cImageName, WIDTH, HEIGHT, Position, ;
          StartAngle, InnerSize, GradientMode, cText, ShowText, Min, Max, ;
          ColorDoneMin, ColorDoneMax, ColorRemain, ColorInner ) }
-      BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], Width, Height, hb_defaultValue( lErase, .F. ) )
+      BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], WIDTH, HEIGHT, hb_defaultValue( lErase, .F. ) )
    ENDIF
 
 RETURN
 
 *------------------------------------------------------------------------------*
-PROCEDURE PW_SetPosition( cControlName, cParentForm, Value, lErase )
+PROCEDURE PW_SetPosition( cControlName, cParentForm, VALUE, lErase )
 *------------------------------------------------------------------------------*
 
    LOCAL nParentFormHandle := GetFormHandle ( cParentForm )
    LOCAL i := GetControlIndex ( cControlName, cParentForm )
    LOCAL n := _HMG_aControlMiscData1[ i ]
    LOCAL cImageName := _HMG_aControlProcedures[ i ]
-   LOCAL Width := _HMG_aControlWidth[ i ]
-   LOCAL Height := _HMG_aControlHeight[ i ]
+   LOCAL WIDTH := _HMG_aControlWidth[ i ]
+   LOCAL HEIGHT := _HMG_aControlHeight[ i ]
    LOCAL StartAngle := _HMG_aControlInputMask[ i ]
    LOCAL InnerSize := _HMG_aControlSpacing[ i ]
    LOCAL GradientMode := _HMG_aControlPicture[ i ]
@@ -570,7 +568,7 @@ PROCEDURE PW_SetPosition( cControlName, cParentForm, Value, lErase )
    LOCAL Min := _HMG_aControlRangeMin[ i ]
    LOCAL Max := _HMG_aControlRangeMax[ i ]
    LOCAL Position := _HMG_aControlValue[ i ]
-   LOCAL V := Value
+   LOCAL V := VALUE
 
    IF V < Min
       V := Min
@@ -580,24 +578,24 @@ PROCEDURE PW_SetPosition( cControlName, cParentForm, Value, lErase )
    IF Position <> V
       _HMG_aControlValue[ i ] := V
       _HMG_aFormGraphTasks[ GetFormIndex ( cParentForm ) ][ n ] := ;
-         {|| ProgressWheelPaint( cParentForm, cImageName, Width, Height, V, ;
+         {|| ProgressWheelPaint( cParentForm, cImageName, WIDTH, HEIGHT, V, ;
          StartAngle, InnerSize, GradientMode, cText, ShowText, Min, Max, ;
          ColorDoneMin, ColorDoneMax, ColorRemain, ColorInner ) }
-      BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], Width, Height, hb_defaultValue( lErase, .F. ) )
+      BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], WIDTH, HEIGHT, hb_defaultValue( lErase, .F. ) )
    ENDIF
 
 RETURN
 
 *------------------------------------------------------------------------------*
-PROCEDURE PW_SetInnerSize( cControlName, cParentForm, Value, lErase )
+PROCEDURE PW_SetInnerSize( cControlName, cParentForm, VALUE, lErase )
 *------------------------------------------------------------------------------*
 
    LOCAL nParentFormHandle := GetFormHandle ( cParentForm )
    LOCAL i := GetControlIndex ( cControlName, cParentForm )
    LOCAL n := _HMG_aControlMiscData1[ i ]
    LOCAL cImageName := _HMG_aControlProcedures[ i ]
-   LOCAL Width := _HMG_aControlWidth[ i ]
-   LOCAL Height := _HMG_aControlHeight[ i ]
+   LOCAL WIDTH := _HMG_aControlWidth[ i ]
+   LOCAL HEIGHT := _HMG_aControlHeight[ i ]
    LOCAL StartAngle := _HMG_aControlInputMask[ i ]
    LOCAL GradientMode := _HMG_aControlPicture[ i ]
    LOCAL cText := _HMG_aControlCaption[ i ]
@@ -610,7 +608,7 @@ PROCEDURE PW_SetInnerSize( cControlName, cParentForm, Value, lErase )
    LOCAL Max := _HMG_aControlRangeMax[ i ]
    LOCAL Position := _HMG_aControlValue[ i ]
    LOCAL InnerSize := _HMG_aControlSpacing[ i ]
-   LOCAL V := Value
+   LOCAL V := VALUE
 
    IF V < 0
       V := 0
@@ -620,24 +618,24 @@ PROCEDURE PW_SetInnerSize( cControlName, cParentForm, Value, lErase )
    IF InnerSize <> V
       _HMG_aControlSpacing[ i ] := V
       _HMG_aFormGraphTasks[ GetFormIndex ( cParentForm ) ][ n ] := ;
-         {|| ProgressWheelPaint( cParentForm, cImageName, Width, Height, Position, ;
+         {|| ProgressWheelPaint( cParentForm, cImageName, WIDTH, HEIGHT, Position, ;
          StartAngle, V, GradientMode, cText, ShowText, Min, Max, ;
          ColorDoneMin, ColorDoneMax, ColorRemain, ColorInner ) }
-      BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], Width, Height, hb_defaultValue( lErase, .F. ) )
+      BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], WIDTH, HEIGHT, hb_defaultValue( lErase, .F. ) )
    ENDIF
 
 RETURN
 
 *------------------------------------------------------------------------------*
-PROCEDURE PW_SetGradientMode( cControlName, cParentForm, Value, lErase )
+PROCEDURE PW_SetGradientMode( cControlName, cParentForm, VALUE, lErase )
 *------------------------------------------------------------------------------*
 
    LOCAL nParentFormHandle := GetFormHandle ( cParentForm )
    LOCAL i := GetControlIndex ( cControlName, cParentForm )
    LOCAL n := _HMG_aControlMiscData1[ i ]
    LOCAL cImageName := _HMG_aControlProcedures[ i ]
-   LOCAL Width := _HMG_aControlWidth[ i ]
-   LOCAL Height := _HMG_aControlHeight[ i ]
+   LOCAL WIDTH := _HMG_aControlWidth[ i ]
+   LOCAL HEIGHT := _HMG_aControlHeight[ i ]
    LOCAL StartAngle := _HMG_aControlInputMask[ i ]
    LOCAL InnerSize := _HMG_aControlSpacing[ i ]
    LOCAL cText := _HMG_aControlCaption[ i ]
@@ -651,383 +649,226 @@ PROCEDURE PW_SetGradientMode( cControlName, cParentForm, Value, lErase )
    LOCAL Position := _HMG_aControlValue[ i ]
    LOCAL GradientMode := _HMG_aControlPicture[ i ]
 
-   IF GradientMode <> Value
-      _HMG_aControlPicture[ i ] := Value
-      UpdateAngleGradientBrush( Value, Width, Height, StartAngle, ColorDoneMin, ColorDoneMax )
+   IF GradientMode <> VALUE
+      _HMG_aControlPicture[ i ] := VALUE
+      UpdateAngleGradientBrush( VALUE, WIDTH, HEIGHT, StartAngle, ColorDoneMin, ColorDoneMax )
       _HMG_aFormGraphTasks[ GetFormIndex ( cParentForm ) ][ n ] := ;
-         {|| ProgressWheelPaint( cParentForm, cImageName, Width, Height, Position, ;
-         StartAngle, InnerSize, Value, cText, ShowText, Min, Max, ;
+         {|| ProgressWheelPaint( cParentForm, cImageName, WIDTH, HEIGHT, Position, ;
+         StartAngle, InnerSize, VALUE, cText, ShowText, Min, Max, ;
          ColorDoneMin, ColorDoneMax, ColorRemain, ColorInner ) }
-      BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], Width, Height, hb_defaultValue( lErase, .F. ) )
+      BT_ClientAreaInvalidateRect( nParentFormHandle, _HMG_aControlRow[ i ], _HMG_aControlCol[ i ], WIDTH, HEIGHT, hb_defaultValue( lErase, .F. ) )
    ENDIF
 
 RETURN
 
-#define HALFTONE        4
 *------------------------------------------------------------------------------*
-PROCEDURE ProgressWheelPaint( cParentForm, cImgName, Width, Height, ;
+PROCEDURE ProgressWheelPaint( cParentForm, cImgName, WIDTH, HEIGHT, ;
       Position, StartAngle, InnerSize, GradientMode, cText, ShowText, ;
       Min, Max, ColorDoneMin, ColorDoneMax, ColorRemain, ColorInner )
 *------------------------------------------------------------------------------*
-   LOCAL BufScale := _SetGetGlobal( "BufScale" )
-   LOCAL hBitmap
-   LOCAL hDC
-   LOCAL BTStruct
-   LOCAL R, RR
-   LOCAL BrushColor
-   LOCAL hBrushBitmap
-   LOCAL row, col
-   LOCAL P1
-   LOCAL P2
+   LOCAL hBitmap, hDC, BTStruct
+   LOCAL nSize, x, y, cx, cy, nInner
+   LOCAL nStart, nSweepDone
+   LOCAL pGraphics, pBrush
+   LOCAL nARGB, i, nStep
+   LOCAL lGdiPlus
+   LOCAL nRow, nCol
 
-   hBitmap := BT_BitmapCreateNew ( Width, Height, nRGB2Arr( GetSysColor( COLOR_BTNFACE ) ) )
+   nSize := Min( WIDTH, Height )
+   x := ( WIDTH - nSize ) / 2
+   y := ( HEIGHT - nSize ) / 2
+   cx := x + nSize / 2
+   cy := y + nSize / 2
+   nStart := StartAngle - 90.0
+   nSweepDone := 360.0 * ( Position - Min ) / Max( Max - Min, 1 )
+
+   hBitmap := BT_BitmapCreateNew( WIDTH, HEIGHT, nRGB2Arr( GetSysColor( COLOR_BTNFACE ) ) )
+
+   lGdiPlus := bt_Load_GDIplus() .AND. bt_Load_ExtraGdipDrawFunctions()
+
+   IF ! lGdiPlus
+      RETURN
+   ENDIF
+
    hDC := BT_CreateDC( hBitmap, BT_HDC_BITMAP, @BTStruct )
+   pGraphics := GdipCreateFromHDC( hDC )
 
-   IF Width > Height
-      R := { 0, 0, Height, Height }
-   ELSE
-      R := { 0, 0, Width, Width }
-   ENDIF
+   IF pGraphics != NIL
+      GdipSetSmoothingMode( pGraphics, 4 ) // SmoothingModeAntiAlias
+      GdipSetPixelOffsetMode( pGraphics, 2 ) // PixelOffsetModeHighQuality
 
-   Left := R[ 1 ] * BufScale
-   Right := R[ 3 ] * BufScale
-   Top := R[ 2 ] * BufScale
-   Bottom := R[ 4 ] * BufScale
+      // ----- Remaining (full) disk -----
+      nARGB := GradientColorARGB( ColorRemain, ColorRemain, 0, 1, 0 )
+      pBrush := GdipCreateSolidFill( nARGB )
+      GdipFillPie( pGraphics, pBrush, x, y, nSize, nSize, nStart, 360.0 )
+      GdipDeleteBrush( pBrush )
 
-   BrushColor := COLORREF_TO_ArrayRGB( ColorRemain )
+      // ----- Done sector -----
+      IF Position > Min
+         DO CASE
+         CASE GradientMode == 1 // GM_NONE
+            nARGB := GradientColorARGB( ColorDoneMax, ColorDoneMax, 0, 1, 0 )
+            pBrush := GdipCreateSolidFill( nARGB )
+            GdipFillPie( pGraphics, pBrush, x, y, nSize, nSize, nStart, nSweepDone )
+            GdipDeleteBrush( pBrush )
 
-   P1 := AnglePosition( StartAngle, R, Min, Max, Min )
-   P2 := AnglePosition( StartAngle, R, Min, Max, Max )
+         CASE GradientMode == 2 // GM_POSITION
+            nARGB := GradientColorARGB( ColorDoneMin, ColorDoneMax, Min, Max, Position )
+            pBrush := GdipCreateSolidFill( nARGB )
+            GdipFillPie( pGraphics, pBrush, x, y, nSize, nSize, nStart, nSweepDone )
+            GdipDeleteBrush( pBrush )
 
-   DrawPieInBitmap( hDC, R[ 2 ], R[ 1 ], R[ 3 ], R[ 4 ], P2[ 1 ], P2[ 2 ], P1[ 1 ], P1[ 2 ], BrushColor, , BrushColor )
-
-   IF Position > Min
-      P1 := AnglePosition( StartAngle, R, Min, Max, 0 )
-      P2 := AnglePosition( StartAngle, R, Min, Max, Position )
-
-      SWITCH GradientMode
-      CASE 1 /*None*/
-         BrushColor := COLORREF_TO_ArrayRGB( ColorDoneMax )
-         EXIT
-      CASE 2 /*Position*/
-         BrushColor := COLORREF_TO_ArrayRGB( GradientColor( ColorDoneMin, ColorDoneMax, Min, Max, Position ) )
-         EXIT
-      CASE 3 /*Angle*/
-         hBrushBitmap := CreatePatternHBrush( hGradient )
-         SetBrushOrg( hDC, ( Width * BufScale - BufScale ) / 2, ( Height * BufScale - BufScale ) / 2 )
-         EXIT
-      ENDSWITCH
-
-      DrawPieInBitmap( hDC, R[ 2 ], R[ 1 ], R[ 3 ], R[ 4 ], P2[ 1 ], P2[ 2 ], P1[ 1 ], P1[ 2 ], BrushColor, , BrushColor, hBrushBitmap )
-   ENDIF
-
-   IF InnerSize > 0
-      RR := { ;
-         Left + ( 100 - InnerSize ) * ( Right - Left ) / 200, ;
-         Top + ( 100 - InnerSize ) * ( Bottom - Top ) / 200, ;
-         Right - ( 100 - InnerSize ) * ( Right - Left ) / 200, ;
-         Bottom - ( 100 - InnerSize ) * ( Bottom - Top ) / 200 }
-
-      Left := RR[ 1 ]
-      Right := RR[ 3 ]
-      Top := RR[ 2 ]
-      Bottom := RR[ 4 ]
-
-      Row := RR[ 2 ] + 1
-      Col := RR[ 1 ] + 1
-      Width := Right - Left
-      Height := Bottom - Top
-
-      BrushColor := COLORREF_TO_ArrayRGB( ColorInner )
-
-      DrawEllipseInBitmap( hDC, row, col, Width, Height, BrushColor, , BrushColor )
-   ENDIF
-
-   SetStretchBltMode( hDC, HALFTONE )
-   SetBrushOrg( hDC, 0, 0 )
-
-   IF ShowText
-      IF ISBLOCK( cText )
-         cText := Eval( cText, Position, Max )
-      ELSE
-         cText := hb_ntos( Int( 100 * ( Position - Min ) / ( Max - Min ) ) ) + '%'
+         CASE GradientMode == 3 // GM_ANGLE
+            nStep := 1.0
+            FOR i := 0 TO nSweepDone STEP nStep
+               nARGB := GradientColorARGB( ColorDoneMin, ColorDoneMax, 0, nSweepDone, i )
+               pBrush := GdipCreateSolidFill( nARGB )
+               GdipFillPie( pGraphics, pBrush, x, y, nSize, nSize, ;
+                  nStart + i, Min( nStep, nSweepDone - i ) )
+               GdipDeleteBrush( pBrush )
+            NEXT
+         ENDCASE
       ENDIF
 
-      Row := R[ 4 ] / 2 - InnerSize * Width / 6000 - 6
-      Col := R[ 3 ] / 2 - InnerSize * Height / 6000 + 2
+      // ----- Inner disk -----
+      IF InnerSize > 0
+         nInner := nSize * ( 100 - InnerSize ) / 200.0
+         nARGB := GradientColorARGB( ColorInner, ColorInner, 0, 1, 0 )
+         pBrush := GdipCreateSolidFill( nARGB )
+         GdipFillEllipse( pGraphics, pBrush, ;
+            cx - nInner, cy - nInner, nInner * 2, nInner * 2 )
+         GdipDeleteBrush( pBrush )
+      ENDIF
 
-      DrawTextInBitmap( hDC, row, col, cText, _HMG_DefaultFontName, _HMG_DefaultFontSize, iif( Empty( ColorInner ), WHITE, BLACK ), 2 )
+      // ----- Text -----
+      IF ShowText
+         IF ISBLOCK( cText )
+            cText := Eval( cText, Position, Max )
+         ELSE
+            cText := hb_ntos( Int( 100 * ( Position - Min ) / Max( Max - Min, 1 ) ) ) + "%"
+         ENDIF
+         nRow := cy - ( _HMG_DefaultFontSize * 0.7 )
+         nCol := cx
+         DrawTextInBitmap( hDC, nRow, nCol, cText, ;
+            _HMG_DefaultFontName, _HMG_DefaultFontSize, ;
+            iif( Empty( ColorInner ), WHITE, BLACK ), 2 )
+      ENDIF
+
+      GdipDeleteGraphics( pGraphics )
    ENDIF
 
-   BT_DeleteDC( BTstruct )
+   BT_DeleteDC( BTStruct )
 
-   SetProperty( cParentForm, cImgName, "HBITMAP", hBitmap ) // Assign hBitmap to the IMAGE control
+   SetProperty( cParentForm, cImgName, "HBITMAP", hBitmap )
 
 RETURN
 
 *------------------------------------------------------------------------------*
-FUNCTION UpdateAngleGradientBrush( GradientMode, Width, Height, StartAngle, ColorDoneMin, ColorDoneMax )
+FUNCTION UpdateAngleGradientBrush( GradientMode, WIDTH, HEIGHT, StartAngle, ;
+      ColorDoneMin, ColorDoneMax )
 *------------------------------------------------------------------------------*
-   LOCAL BufScale := _SetGetGlobal( "BufScale" )
-   LOCAL hBitmap
-   LOCAL hDC
-   LOCAL BTStruct
-   LOCAL i
-   LOCAL R
-   LOCAL BrushColor
-   LOCAL P1
-   LOCAL P2
+   LOCAL nSize, pBitmap, pGraphics, pBrush, i, nARGB, nStart
+   LOCAL lGdiPlus
 
-   IF GradientMode <> 3
-      IF hGradient != NIL
-         DeleteObject( hGradient )
-         hGradient := NIL
-      ENDIF
-   ELSE
-      Width *= BufScale
-      Height *= BufScale
-
-      hBitmap := BT_BitmapCreateNew ( Width, Height, nRGB2Arr( GetSysColor( COLOR_BTNFACE ) ) )
-      hDC := BT_CreateDC( hBitmap, BT_HDC_BITMAP, @BTStruct )
-
-      R := { 0, 0, Width, Height }
-
-      FOR i := 0 TO 99
-
-         P1 := AnglePosition( StartAngle, R, 0, 100, i )
-         P2 := AnglePosition( StartAngle, R, 0, 100, i + 1 )
-
-         BrushColor := COLORREF_TO_ArrayRGB( GradientColor( ColorDoneMin, ColorDoneMax, 0, 100, i ) )
-
-         DrawPieInBitmap( hDC, R[ 2 ], R[ 1 ], R[ 3 ], R[ 4 ], P2[ 1 ], P2[ 2 ], P1[ 1 ], P1[ 2 ], BrushColor, , BrushColor )
-
-      NEXT
-
-      BT_DeleteDC( BTstruct )
-
-#ifdef __DEBUG__
-      BT_BitmapSaveFile( hBitmap, "grad.bmp", BT_FILEFORMAT_BMP )
-
-#endif
-      hGradient := hBitmap
+   IF hGradient != NIL
+      DeleteObject( hGradient )
+      hGradient := NIL
    ENDIF
+
+   IF GradientMode != 3
+      RETURN NIL
+   ENDIF
+
+   lGdiPlus := bt_Load_GDIplus() .AND. bt_Load_ExtraGdipDrawFunctions()
+
+   IF ! lGdiPlus
+      RETURN NIL
+   ENDIF
+
+   nSize := Max( WIDTH, Height ) * 2 // higher resolution for better quality
+   nStart := StartAngle - 90.0
+
+   // Create a 32-bpp ARGB GDI+ bitmap
+   pBitmap := GdipCreateBitmap( nSize, nSize ) // see C helper
+   IF pBitmap == NIL
+      RETURN NIL
+   ENDIF
+
+   pGraphics := GdipGetImageGraphicsContext( pBitmap )
+   GdipSetSmoothingMode( pGraphics, 4 ) // AntiAlias
+   GdipSetPixelOffsetMode( pGraphics, 2 ) // HighQuality
+
+   FOR i := 0 TO 359
+      nARGB := GradientColorARGB( ColorDoneMin, ColorDoneMax, 0, 360, i )
+      pBrush := GdipCreateSolidFill( nARGB )
+      GdipFillPie( pGraphics, pBrush, 0, 0, nSize, nSize, nStart + i, 1.0 )
+      GdipDeleteBrush( pBrush )
+   NEXT
+
+   // Convert to HBITMAP for possible pattern-brush use / fallback
+   hGradient := GdipCreateHBITMAPFromBitmap( pBitmap, 0xFF000000 )
+
+   GdipDeleteGraphics( pGraphics )
+   BT_GdipDisposeImage( pBitmap )
 
 RETURN NIL
 
 *------------------------------------------------------------------------------*
 STATIC FUNCTION GradientColor( ColorBegin, ColorEnd, AMin, AMax, APosition )
 *------------------------------------------------------------------------------*
-   LOCAL B
-   LOCAL B1, B2, B3
-   LOCAL E
-   LOCAL E1, E2, E3
-   LOCAL P
+   LOCAL aB, aE, nR, nG, nB, nP
 
-   B := COLORREF_TO_ArrayRGB( ColorBegin )
-
-   B1 := B[ 1 ]
-   B2 := B[ 2 ]
-   B3 := B[ 3 ]
-
-   E := COLORREF_TO_ArrayRGB( ColorEnd )
-
-   E1 := E[ 1 ]
-   E2 := E[ 2 ]
-   E3 := E[ 3 ]
-
-   IF AMax - AMin <> 0
-      P := ( APosition - AMin ) / ( AMax - AMin )
+   IF ValType( ColorBegin ) == "A"
+      aB := ColorBegin
    ELSE
-      P := 0
+      aB := COLORREF_TO_ArrayRGB( ColorBegin )
    ENDIF
 
-RETURN B1 + Round( ( E1 - B1 ) * P, 0 ) + hb_bitShift( B2 + Round( ( E2 - B2 ) * P, 0 ), 8 ) + hb_bitShift( B3 + Round( ( E3 - B3 ) * P, 0 ), 16 )
-
-*------------------------------------------------------------------------------*
-STATIC FUNCTION AnglePosition( StartAngle, Rect, AMin, AMax, APosition )
-*------------------------------------------------------------------------------*
-   LOCAL a
-   LOCAL X, Y
-
-   a := ( StartAngle - 90 ) + 360 * ( APosition / ( AMax - AMin ) - AMin )
-   a := a * PI() / 180
-
-   Left := Rect[ 1 ]
-   Top := Rect[ 2 ]
-   Right := Rect[ 3 ]
-   Bottom := Rect[ 4 ]
-
-   X := Round( Cos( a ) * ( Right - Left ) / 2 + ( Left + Right ) / 2, 0 )
-   Y := Round( Sin( a ) * ( Bottom - Top ) / 2 + ( Bottom + Top ) / 2, 0 )
-
-RETURN { Y, X }
-
-*=============================================================================*
-*                          Auxiliary Functions
-*=============================================================================*
-
-*------------------------------------------------------------------------------*
-STATIC FUNCTION BT_DrawPieEx ( hDC, Row1, Col1, Row2, Col2, RowStartArc, ColStartArc, RowEndArc, ColEndArc, aColorRGBLine, nWidthLine, aColorRGBFill, hBrushBitmap )
-*------------------------------------------------------------------------------*
-
-   hb_default( @nWidthLine, 1 )
-   BT_DRAW_HDC_ARCX_EX ( hDC, Col1, Row1, Col2, Row2, ColStartArc, RowStartArc, ColEndArc, RowEndArc, ArrayRGB_TO_COLORREF( aColorRGBLine ), nWidthLine, ArrayRGB_TO_COLORREF( aColorRGBFill ), BT_DRAW_PIE, hBrushBitmap )
-
-RETURN NIL
-
-*------------------------------------------------------------------------------*
-STATIC PROCEDURE DrawPieInBitmap( hDC, row, col, row1, col1, rowr, colr, rowr1, colr1, penrgb, penwidth, fillrgb, hBrush )
-*------------------------------------------------------------------------------*
-
-   IF penrgb == NIL
-      penrgb := BLACK
-   ENDIF
-   IF penwidth == NIL
-      penwidth := 1
-   ENDIF
-   IF fillrgb == NIL
-      fillrgb := WHITE
+   IF ValType( ColorEnd ) == "A"
+      aE := ColorEnd
+   ELSE
+      aE := COLORREF_TO_ArrayRGB( ColorEnd )
    ENDIF
 
-   BT_DrawPieEx ( hDC, row, col, row1, col1, rowr, colr, rowr1, colr1, penrgb, penwidth, fillrgb, hBrush )
+   nP := iif( AMax != AMin, ( APosition - AMin ) / ( AMax - AMin ), 0 )
+   nP := Max( 0, Min( 1, nP ) )
 
-RETURN
+   nR := Max( 0, Min( 255, Round( aB[ 1 ] + ( aE[ 1 ] - aB[ 1 ] ) * nP, 0 ) ) )
+   nG := Max( 0, Min( 255, Round( aB[ 2 ] + ( aE[ 2 ] - aB[ 2 ] ) * nP, 0 ) ) )
+   nB := Max( 0, Min( 255, Round( aB[ 3 ] + ( aE[ 3 ] - aB[ 3 ] ) * nP, 0 ) ) )
 
-*------------------------------------------------------------------------------*
-STATIC PROCEDURE DrawEllipseInBitmap( hDC, row, col, Width, Height, penrgb, penwidth, fillrgb )
-*------------------------------------------------------------------------------*
-
-   IF penrgb == NIL
-      penrgb := BLACK
-   ENDIF
-   IF penwidth == NIL
-      penwidth := 1
-   ENDIF
-   IF fillrgb == NIL
-      fillrgb := WHITE
-   ENDIF
-
-   BT_DrawFillEllipse ( hDC, row, col, Width, Height, fillrgb, penrgb, penwidth )
-
-RETURN
+RETURN nR + hb_bitShift( nG, 8 ) + hb_bitShift( nB, 16 )
 
 *------------------------------------------------------------------------------*
-STATIC PROCEDURE DrawTextInBitmap( hDC, row, col, cText, cFontName, nFontSize, aColor, nAlign )
+STATIC FUNCTION GradientColorARGB( ColorBegin, ColorEnd, AMin, AMax, APosition, nAlpha )
+*------------------------------------------------------------------------------*
+   LOCAL nColor := GradientColor( ColorBegin, ColorEnd, AMin, AMax, APosition )
+   LOCAL a := COLORREF_TO_ArrayRGB( nColor )
+
+   hb_default( @nAlpha, 255 )
+
+RETURN hb_bitShift( nAlpha, 24 ) + ;
+      hb_bitShift( a[ 1 ], 16 ) + ;
+      hb_bitShift( a[ 2 ], 8 ) + a[ 3 ]
+
+*------------------------------------------------------------------------------*
+STATIC PROCEDURE DrawTextInBitmap( hDC, ROW, COL, cText, cFontName, nFontSize, aColor, nAlign )
 *------------------------------------------------------------------------------*
 
-   DEFAULT nAlign := 0
+DEFAULT nAlign := 0
 
    SWITCH nAlign
    CASE 0
-      BT_DrawText ( hDC, row, col, cText, cFontName, nFontSize, aColor, , BT_TEXT_TRANSPARENT )
+      BT_DrawText ( hDC, ROW, COL, cText, cFontName, nFontSize, aColor, , BT_TEXT_TRANSPARENT )
       EXIT
    CASE 1
-      BT_DrawText ( hDC, row, col, cText, cFontName, nFontSize, aColor, , , BT_TEXT_RIGHT + BT_TEXT_TOP )
+      BT_DrawText ( hDC, ROW, COL, cText, cFontName, nFontSize, aColor, , , BT_TEXT_RIGHT + BT_TEXT_TOP )
       EXIT
    CASE 2
-      BT_DrawText ( hDC, row, col, cText, cFontName, nFontSize, aColor, , BT_TEXT_TRANSPARENT, BT_TEXT_CENTER + BT_TEXT_TOP )
+      BT_DrawText ( hDC, ROW, COL, cText, cFontName, nFontSize, aColor, , BT_TEXT_TRANSPARENT, BT_TEXT_CENTER + BT_TEXT_TOP )
       EXIT
    ENDSWITCH
 
 RETURN
-
-
-#pragma BEGINDUMP
-
-#define WINVER 0x0501  // minimum requirements: Windows XP
-
-#include <mgdefs.h>
-#include <commctrl.h>
-
-// MiniGUI resources control
-void RegisterResource( HANDLE hResource, LPCSTR szType );
-
-HB_FUNC( SETBRUSHORG )
-{
-   SetBrushOrgEx( hmg_par_raw_HDC( 1 ), hb_parni( 2 ), hb_parni( 3 ), NULL );
-}
-
-HB_FUNC( SETSTRETCHBLTMODE )
-{
-   hmg_ret_NI( SetStretchBltMode( hmg_par_raw_HDC( 1 ), hb_parni( 2 ) ) );
-}
-
-//**********************************************************************************************************************************************
-//* BT_DRAW_HDC_ARCX_EX (hDC, x1, y1, x2, y2, XStartArc, YStartArc, XEndArc, YEndArc, ColorLine, nWidthLine, ColorFill, nArcType, hBrushBitmap )
-//**********************************************************************************************************************************************
-
-// nArcType
-#define BT_DRAW_ARC    0
-#define BT_DRAW_CHORD  1
-#define BT_DRAW_PIE    2
-
-HB_FUNC( BT_DRAW_HDC_ARCX_EX )
-{
-   HDC      hDC;
-   HPEN     hPen;
-   HBRUSH   hBrush;
-   HPEN     OldPen;
-   HBRUSH   OldBrush;
-   COLORREF ColorLine, ColorFill;
-   INT      x1, y1, x2, y2, nWidthLine;
-   INT      XStartArc, YStartArc, XEndArc, YEndArc;
-   INT      nArcType;
-
-   hDC = hmg_par_raw_HDC( 1 );
-   x1  = hmg_par_INT( 2 );
-   y1  = hmg_par_INT( 3 );
-   x2  = hmg_par_INT( 4 );
-   y2  = hmg_par_INT( 5 );
-
-   XStartArc = hmg_par_INT( 6 );
-   YStartArc = hmg_par_INT( 7 );
-   XEndArc   = hmg_par_INT( 8 );
-   YEndArc   = hmg_par_INT( 9 );
-
-   ColorLine  = hmg_par_COLORREF( 10 );
-   nWidthLine = hmg_par_INT( 11 );
-   ColorFill  = hmg_par_COLORREF( 12 );
-
-   nArcType = hmg_par_INT( 13 );
-
-   hPen     = CreatePen( PS_SOLID, nWidthLine, ColorLine );
-   OldPen   = ( HPEN ) SelectObject( hDC, hPen );
-
-   if( hb_parnl( 14 ) )
-      hBrush   = hmg_par_raw_HBRUSH( 14 );
-   else
-      hBrush   = CreateSolidBrush( ColorFill );
-
-   OldBrush = ( HBRUSH ) SelectObject( hDC, hBrush );
-
-   switch( nArcType )
-   {
-      case BT_DRAW_ARC:
-         Arc( hDC, x1, y1, x2, y2, XStartArc, YStartArc, XEndArc, YEndArc );
-         break;
-      case BT_DRAW_CHORD:
-         Chord( hDC, x1, y1, x2, y2, XStartArc, YStartArc, XEndArc, YEndArc );
-         break;
-      case BT_DRAW_PIE:
-         Pie( hDC, x1, y1, x2, y2, XStartArc, YStartArc, XEndArc, YEndArc );
-         break;
-   }
-
-   SelectObject( hDC, OldBrush );
-   DeleteObject( hBrush );
-   SelectObject( hDC, OldPen );
-   DeleteObject( hPen );
-}
-
-HB_FUNC( CREATEPATTERNHBRUSH ) // ( hBitmap ) --> hBrush
-{
-   HBRUSH hBrush = CreatePatternBrush( hmg_par_raw_HBITMAP( 1 ) );
-
-   RegisterResource( hBrush, "BRUSH" );
-
-   hmg_ret_raw_HBRUSH( hBrush );
-}
-
-#pragma ENDDUMP
 
 #endif

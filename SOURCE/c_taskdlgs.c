@@ -3,7 +3,6 @@
  *
  * Copyright 2016 P.Chornyj <myorg63@mail.ru>
  */
-
 #include "hbapi.h"                  // Include Harbour API for extending Harbour with C functions
 
 // Define compatibility with specific Windows API versions if using Harbour, not xHarbour
@@ -12,7 +11,6 @@
 #define _WIN32_WINNT 0x0600         // Define Windows version as Vista or later
 #undef NTDDI_VERSION
 #define NTDDI_VERSION   0x06000000  // Set NTDDI version for API compatibility
-
 #define UNICODE                     // Enable Unicode for string handling
 
 // Definitions for resource handling in MinGW
@@ -33,7 +31,6 @@
 #include "hbapierr.h"               // Include Harbour error API
 #include "hbapiitm.h"               // Include Harbour item API
 #include "hbvm.h"                   // Include Harbour virtual machine functions
-
 #include "TaskDlgs.h"               // Include task dialog header for custom dialogs
 
 // Define compatibility for specific compilers (Borland C++ or Pelles C)
@@ -403,11 +400,7 @@ HB_FUNC( WIN_TASKDIALOGINDIRECT0 )
       }
 
       // 15 int nDefaultRadioButton
-      config.nDefaultRadioButton = ( hb_arrayGetType( pConfig, TDC_DEFAULTRADIOBUTTON ) & HB_IT_NUMERIC ) ? hb_arrayGetNI
-         (
-            pConfig,
-            TDC_DEFAULTRADIOBUTTON
-         ) : 0;
+      config.nDefaultRadioButton = ( hb_arrayGetType( pConfig, TDC_DEFAULTRADIOBUTTON ) & HB_IT_NUMERIC ) ? hb_arrayGetNI( pConfig, TDC_DEFAULTRADIOBUTTON ) : 0;
 
       // 16 PCWSTR pszVerificationText
       iType = hb_arrayGetType( pConfig, TDC_VERIFICATIONTEXT );

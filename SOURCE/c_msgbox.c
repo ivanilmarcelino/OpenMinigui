@@ -43,7 +43,6 @@
     "HWGUI"
     Copyright 2001-2021 Alexander S.Kresin <alex@kresin.ru>
  ---------------------------------------------------------------------------*/
-
 #include <mgdefs.h>
 
 /* 
@@ -55,10 +54,15 @@ HINSTANCE         GetInstance( void );
 extern HB_PTRUINT wapi_GetProcAddress( HMODULE, LPCSTR );
 
 /* ------------------------------------------------------------------------ */
+
 /* Helper Macros                                                            */
+
 /* These macros simplify the extraction of parameters from the Harbour      */
+
 /* virtual machine stack, providing default values when parameters are      */
+
 /* missing or of the wrong type.                                            */
+
 /* ------------------------------------------------------------------------ */
 
 // Safely retrieves a Window Handle (HWND) from a Harbour parameter.
@@ -105,16 +109,16 @@ extern HB_PTRUINT wapi_GetProcAddress( HMODULE, LPCSTR );
 HB_FUNC( MESSAGEBOXINDIRECT )
 {
    MSGBOXPARAMS   mbp;
-   
+
    // Initialize structure to zero to ensure unused members don't contain garbage.
    memset( &mbp, 0, sizeof( mbp ) );
 
    mbp.cbSize = sizeof( mbp );
-   
-   // Determine the owner window; if not provided, use the current active window 
+
+   // Determine the owner window; if not provided, use the current active window
    // to ensure the dialog is modal to the application.
    mbp.hwndOwner = _GET_HWND( 1, GetActiveWindow() );
-   
+
    // Determine the instance handle for loading resources (icons/strings).
    mbp.hInstance = _GET_HINST( 6, GetInstance() );
 
@@ -125,10 +129,10 @@ HB_FUNC( MESSAGEBOXINDIRECT )
 
    // Extract bitwise style flags.
    mbp.dwStyle = hmg_par_DWORD( 4 );
-   
+
    // Help and Language settings.
    mbp.dwContextHelpId = _GET_DWORD( 7, 0 );
-   mbp.lpfnMsgBoxCallback = NULL; // Callbacks are not currently bridged to Harbour.
+   mbp.lpfnMsgBoxCallback = NULL;   // Callbacks are not currently bridged to Harbour.
    mbp.dwLanguageId = _GET_DWORD( 9, MAKELANGID( LANG_NEUTRAL, SUBLANG_NEUTRAL ) );
 
    // Execute the API and return the result to the Harbour environment.
@@ -163,10 +167,9 @@ HB_FUNC( MESSAGEBOXTIMEOUT )
    const char  *lpText = hb_parc( 1 );
    const char  *lpCaption = hb_parc( 2 );
 #endif
-
    UINT        uType = hmg_par_UINT_def( 3, MB_OK );
    WORD        wLang = MAKELANGID( LANG_NEUTRAL, SUBLANG_NEUTRAL );
-   
+
    // Default to a very large value (effectively no timeout) if not specified.
    DWORD       dwTimeout = _GET_DWORD( 4, 0xFFFFFFFF );
 
@@ -197,7 +200,7 @@ int WINAPI MessageBoxTimeout( HWND hWnd, LPCTSTR lpText, LPCTSTR lpCaption, UINT
 
       if( hLib )
       {
-         // Resolve the address of the function, choosing the A or W variant 
+         // Resolve the address of the function, choosing the A or W variant
          // based on the compilation environment.
 #ifdef UNICODE
          pFunc = ( PFN_MBT ) wapi_GetProcAddress( hLib, "MessageBoxTimeoutW" );

@@ -55,7 +55,7 @@ FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
 /*
    Author : Francisco Garcia Fernandez
-   Objective : Simulate Clipper ALERT function
+Objective : Simulate Clipper ALERT function
 
    Syntax : HMG_Alert( cText, [<aOptions>], [<cTitle>], [<nType>], [<cIcoName>], [<nIcoSize>], [<aBtnColors>], [<bInit>], [<lClosable>], [<cFontName>] )
 
@@ -181,7 +181,7 @@ FUNCTION HMG_Alert( cMsg, aOptions, cTitle, nType, cIcoFile, nIcoSize, aBtnColor
 
    IF GetFontHandle( cFontName ) == 0
       lFont := .T.
-      DEFINE FONT ( cFontName ) FONTNAME GetDefaultFontName() SIZE GetDefaultFontSize() - iif( _SetGetGlobal( "_HMG_IsWin10" ), 1, 0 )
+      DEFINE FONT ( cFontName ) FONTNAME GetDefaultFontName() SIZE GetDefaultFontSize()
    ENDIF
 
    cMsg := cValToChar( cMsg )

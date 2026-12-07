@@ -43,9 +43,10 @@
 	"HWGUI"
   	Copyright 2001-2021 Alexander S.Kresin <alex@kresin.ru>
  ---------------------------------------------------------------------------*/
-
 #include <mgdefs.h>
 #include <commctrl.h>
+#include <limits.h>
+#include <string.h>
 
 // Compatibility fix for legacy Borland compilers that do not define WC_STATIC.
 #if ( defined( __BORLANDC__ ) && __BORLANDC__ < 1410 )
@@ -74,6 +75,10 @@ extern HBITMAP    HMG_LoadPicture
                      HB_BOOL     bAlphaFormat,
                      int         iAlpfaConstant
                   );
+extern HBITMAP    HMG_LoadImage( const char *pszImageName, const char *pszTypeOfRes );
+
+/* Prefer the dedicated PNG path (already produces premultiplied top-down 32bpp PARGB). */
+extern HBITMAP    HMG_LoadPngPicture( const char *name, int width, int height, HWND wnd, int stretch, long background, BOOL keepAlpha );
 
 #ifdef UNICODE
 LPWSTR            AnsiToWide( LPCSTR );
@@ -97,7 +102,147 @@ typedef struct
    HBITMAP  himagemask;                // Transparency mask for the 'Checked' bitmap.
    HBITMAP  himage2;                   // Bitmap handle for the 'Unchecked' state.
    HBITMAP  himagemask2;               // Transparency mask for the 'Unchecked' bitmap.
+   BOOL     imageAlpha;                // Per-pixel alpha for the checked image.
+   BOOL     image2Alpha;               // Per-pixel alpha for the unchecked image.
 } INSCHK, *PINSCHK;
+
+/*
+ * Prefer the dedicated PNG loader (returns a ready-to-AlphaBlend top-down
+ * 32bpp PARGB DIB). Fall back to the generic GDI+ path only when that fails,
+ * then to the classic HMG_LoadPicture / colour-key path for ordinary BMPs.
+ * Never re-premultiply pixels that may already be premultiplied.
+ */
+static HBITMAP LoadCheckPicture( const char *name, BOOL *hasAlpha )
+{
+   HBITMAP     source, dib = NULL;
+   BITMAP      bm;
+   BITMAPINFO  info;
+   BYTE        *pixels = NULL;
+   HDC         dc;
+   int         x, y;
+   BOOL        sawZero = FALSE, sawOpaque = FALSE, sawPartial = FALSE;
+   BOOL        isPng;
+   const char  *extension;
+
+   *hasAlpha = FALSE;
+   if( name == NULL || *name == '\0' )
+   {
+      return NULL;
+   }
+
+   /* Fast, correct path for real PNG resources / files. */
+   source = HMG_LoadPngPicture( name, -1, -1, NULL, 1, -1, TRUE );
+   if( source != NULL )
+   {
+      *hasAlpha = TRUE;
+      return source;
+   }
+
+   extension = strrchr( name, '.' );
+   isPng = ( extension != NULL && lstrcmpiA( extension, ".png" ) == 0 ) || ( FindResourceA( GetResources(), name, "PNG" ) != NULL );
+
+   source = HMG_LoadImage( name, NULL );
+   if( source != NULL && GetObject( source, sizeof( bm ), &bm ) == sizeof( bm ) && bm.bmWidth > 0 && bm.bmHeight > 0 && bm.bmHeight <= INT_MAX / bm.bmWidth / 4 )
+   {
+      ZeroMemory( &info, sizeof( info ) );
+      info.bmiHeader.biSize = sizeof( BITMAPINFOHEADER );
+      info.bmiHeader.biWidth = bm.bmWidth;
+      info.bmiHeader.biHeight = -bm.bmHeight;   /* top-down */
+      info.bmiHeader.biPlanes = 1;
+      info.bmiHeader.biBitCount = 32;
+      info.bmiHeader.biCompression = BI_RGB;
+
+      dc = GetDC( NULL );
+      if( dc != NULL )
+      {
+         dib = CreateDIBSection( dc, &info, DIB_RGB_COLORS, ( void ** ) &pixels, NULL, 0 );
+         if( dib != NULL && pixels != NULL && GetDIBits( dc, source, 0, ( UINT ) bm.bmHeight, pixels, &info, DIB_RGB_COLORS ) == ( int ) bm.bmHeight )
+         {
+            for( y = 0; y < bm.bmHeight; ++y )
+            {
+               BYTE  *row = pixels + ( size_t ) y * bm.bmWidth * 4;
+               for( x = 0; x < bm.bmWidth; ++x )
+               {
+                  BYTE  a = row[x * 4 + 3];
+                  if( a == 0 )
+                  {
+                     sawZero = TRUE;
+                  }
+                  else if( a == 255 )
+                  {
+                     sawOpaque = TRUE;
+                  }
+                  else
+                  {
+                     sawPartial = TRUE;
+                  }
+               }
+            }
+
+            /* Explicit PNG resources/files use alpha even when fully opaque or empty.
+               Only premultiply when we have evidence of a meaningful alpha channel
+               and the source is not already known to be premultiplied PARGB. */
+            if( isPng || sawPartial || ( sawZero && sawOpaque ) )
+            {
+               BOOL  alreadyPremult = FALSE;
+
+               /* First pass: detect if the buffer already looks premultiplied.
+                  A single global decision avoids mixed premultiplied / non-premultiplied pixels. */
+               for( y = 0; y < bm.bmHeight && !alreadyPremult; ++y )
+               {
+                  BYTE  *row = pixels + ( size_t ) y * bm.bmWidth * 4;
+                  for( x = 0; x < bm.bmWidth; ++x )
+                  {
+                     BYTE  a = row[x * 4 + 3];
+                     if( a > 0 && ( row[x * 4] > a || row[x * 4 + 1] > a || row[x * 4 + 2] > a ) )
+                     {
+                        alreadyPremult = TRUE;
+                        break;
+                     }
+                  }
+               }
+
+               if( !alreadyPremult )
+               {
+                  for( y = 0; y < bm.bmHeight; ++y )
+                  {
+                     BYTE  *row = pixels + ( size_t ) y * bm.bmWidth * 4;
+                     for( x = 0; x < bm.bmWidth; ++x )
+                     {
+                        BYTE  *p = row + x * 4;
+                        BYTE  a = p[3];
+                        p[0] = ( BYTE ) ( ( p[0] * a + 127 ) / 255 );
+                        p[1] = ( BYTE ) ( ( p[1] * a + 127 ) / 255 );
+                        p[2] = ( BYTE ) ( ( p[2] * a + 127 ) / 255 );
+                     }
+                  }
+               }
+
+               *hasAlpha = TRUE;
+            }
+         }
+
+         ReleaseDC( NULL, dc );
+      }
+   }
+
+   if( source != NULL )
+   {
+      DeleteObject( source );
+   }
+
+   if( *hasAlpha )
+   {
+      return dib;
+   }
+
+   if( dib != NULL )
+   {
+      DeleteObject( dib );
+   }
+
+   return HMG_LoadPicture( name, -1, -1, NULL, 0, 0, -1, 0, HB_FALSE, 255 );
+}
 
 /*
    Function: CreateBitmapMask
@@ -216,7 +361,7 @@ static void FreeInsChk( PINSCHK pbtn )
              It uses SetWindowPos with SWP_FRAMECHANGED to force the OS to recalculate 
              the non-client area via WM_NCCALCSIZE.
 */
-BOOL InsertCheck( HWND hWnd, HBITMAP himage, HBITMAP himage2, int BtnWidth, BOOL lCheck, BOOL lLeftCheck )
+BOOL InsertCheck( HWND hWnd, HBITMAP himage, HBITMAP himage2, BOOL imageAlpha, BOOL image2Alpha, int BtnWidth, BOOL lCheck, BOOL lLeftCheck )
 {
    // Retrieve existing data to clean up if this is a re-initialization.
    INSCHK   *pbtn = ( INSCHK * ) GetWindowLongPtr( hWnd, GWLP_USERDATA );
@@ -245,35 +390,42 @@ BOOL InsertCheck( HWND hWnd, HBITMAP himage, HBITMAP himage2, int BtnWidth, BOOL
 
    pbtn->himage = himage;
    pbtn->himage2 = himage2;
+   pbtn->imageAlpha = imageAlpha;
+   pbtn->image2Alpha = image2Alpha;
    pbtn->cxSpace = GetSystemMetrics( SM_CXSIZEFRAME ) / 4;
 
    // Generate masks for both states to support transparent rendering.
-   if( himage != NULL )
+   if( himage != NULL && !imageAlpha )
    {
       pbtn->himagemask = CreateBitmapMask( himage, RGB( 0, 0, 0 ) );
       if( !pbtn->himagemask )
       {
-         FreeInsChk( pbtn );
+         HeapFree( GetProcessHeap(), 0, pbtn );
          return FALSE;
       }
    }
    else
    {
-      pbtn->himagemask = NULL;         // No mask if no image
+      pbtn->himagemask = NULL;                  // No mask if no image or alpha path
    }
 
-   if( himage2 != NULL )
+   if( himage2 != NULL && !image2Alpha )
    {
       pbtn->himagemask2 = CreateBitmapMask( himage2, RGB( 0, 0, 0 ) );
       if( !pbtn->himagemask2 )
       {
-         FreeInsChk( pbtn );
+         if( pbtn->himagemask )
+         {
+            DeleteObject( pbtn->himagemask );
+         }
+
+         HeapFree( GetProcessHeap(), 0, pbtn );
          return FALSE;
       }
    }
    else
    {
-      pbtn->himagemask2 = NULL;        // No mask if no image
+      pbtn->himagemask2 = NULL;                 // No mask if no image or alpha path
    }
 
    SetWindowLongPtr( hWnd, GWLP_USERDATA, ( LONG_PTR ) pbtn );
@@ -296,6 +448,7 @@ static void DrawCheck( HWND hWnd, INSCHK *pbtn, RECT *prect )
 {
    HBITMAP  hBitmap;
    HBITMAP  hBitmapMask;
+   BOOL     hasAlpha;
    HDC      hdc = GetWindowDC( hWnd );
 
    if( !hdc )
@@ -305,6 +458,7 @@ static void DrawCheck( HWND hWnd, INSCHK *pbtn, RECT *prect )
 
    hBitmap = pbtn->lCheck ? pbtn->himage : pbtn->himage2;
    hBitmapMask = pbtn->lCheck ? pbtn->himagemask : pbtn->himagemask2;
+   hasAlpha = pbtn->lCheck ? pbtn->imageAlpha : pbtn->image2Alpha;
 
    if( hBitmap == NULL )
    {
@@ -322,9 +476,9 @@ static void DrawCheck( HWND hWnd, INSCHK *pbtn, RECT *prect )
    }
    else
    {
-      // Graphical rendering: Masked bitmap.
-      int      wRow = prect->top;
-      int      wCol = prect->left;
+      // Graphical rendering: Masked bitmap or AlphaBlend for PNG.
+      int      wRow;
+      int      wCol;
       HBITMAP  hbmOld;
       BITMAP   bm;
       HDC      hdcMem = CreateCompatibleDC( hdc );
@@ -335,14 +489,29 @@ static void DrawCheck( HWND hWnd, INSCHK *pbtn, RECT *prect )
          return;
       }
 
-      // Step 1: Apply the mask using SRCAND (filters out the background).
-      hbmOld = ( HBITMAP ) SelectObject( hdcMem, hBitmapMask );
+      hbmOld = ( HBITMAP ) SelectObject( hdcMem, hBitmap );
       GetObject( hBitmap, sizeof( bm ), &bm );
-      BitBlt( hdc, wCol, wRow, bm.bmWidth, bm.bmHeight, hdcMem, 0, 0, SRCAND );
 
-      // Step 2: Apply the image using SRCPAINT (paints the actual pixels).
-      SelectObject( hdcMem, hBitmap );
-      BitBlt( hdc, wCol, wRow, bm.bmWidth, bm.bmHeight, hdcMem, 0, 0, SRCPAINT );
+      /* Align the image with the vertically centered CHECKLABEL caption. */
+      wRow = prect->top + ( prect->bottom - prect->top > bm.bmHeight ? ( prect->bottom - prect->top - bm.bmHeight ) / 2 : 0 );
+      wCol = prect->left + ( prect->right - prect->left > bm.bmWidth ? ( prect->right - prect->left - bm.bmWidth ) / 2 : 0 );
+      if( hasAlpha )
+      {
+         BLENDFUNCTION  blend;
+         blend.BlendOp = AC_SRC_OVER;
+         blend.BlendFlags = 0;
+         blend.SourceConstantAlpha = 255;
+         blend.AlphaFormat = AC_SRC_ALPHA;
+         AlphaBlend( hdc, wCol, wRow, bm.bmWidth, bm.bmHeight, hdcMem, 0, 0, bm.bmWidth, bm.bmHeight, blend );
+      }
+      else
+      {
+         // Original MiniGUI monochrome-mask path for BMP images.
+         SelectObject( hdcMem, hBitmapMask );
+         BitBlt( hdc, wCol, wRow, bm.bmWidth, bm.bmHeight, hdcMem, 0, 0, SRCAND );
+         SelectObject( hdcMem, hBitmap );
+         BitBlt( hdc, wCol, wRow, bm.bmWidth, bm.bmHeight, hdcMem, 0, 0, SRCPAINT );
+      }
 
       SelectObject( hdcMem, hbmOld );
       DeleteDC( hdcMem );
@@ -364,6 +533,8 @@ HB_FUNC( INITCHKLABEL )
    HWND     hbutton;
    HBITMAP  himage = NULL;
    HBITMAP  himage2 = NULL;
+   BOOL     imageAlpha = FALSE;
+   BOOL     image2Alpha = FALSE;
 #ifndef UNICODE
    LPCSTR   lpWindowName = hb_parc( 2 );
 #else
@@ -416,21 +587,7 @@ HB_FUNC( INITCHKLABEL )
       Style |= SS_CENTERIMAGE;
    }
 
-   hbutton = CreateWindowEx
-      (
-         ExStyle,
-         WC_STATIC,
-         lpWindowName,
-         Style,
-         hb_parni( 4 ),
-         hb_parni( 5 ),
-         hb_parni( 6 ),
-         hb_parni( 7 ),
-         hmg_par_raw_HWND( 1 ),
-         hmg_par_raw_HMENU( 3 ),
-         GetInstance(),
-         NULL
-      );
+   hbutton = CreateWindowEx( ExStyle, WC_STATIC, lpWindowName, Style, hb_parni( 4 ), hb_parni( 5 ), hb_parni( 6 ), hb_parni( 7 ), hmg_par_raw_HWND( 1 ), hmg_par_raw_HMENU( 3 ), GetInstance(), NULL );
 
    if( !hbutton )
    {
@@ -444,16 +601,16 @@ HB_FUNC( INITCHKLABEL )
    // Load custom images if paths are provided in parameters 19 and 20.
    if( hb_parc( 19 ) != NULL )
    {
-      himage = HMG_LoadPicture( hb_parc( 19 ), -1, -1, NULL, 0, 0, -1, 0, HB_FALSE, 255 );
+      himage = LoadCheckPicture( hb_parc( 19 ), &imageAlpha );
    }
 
    if( hb_parc( 20 ) != NULL )
    {
-      himage2 = HMG_LoadPicture( hb_parc( 20 ), -1, -1, NULL, 0, 0, -1, 0, HB_FALSE, 255 );
+      himage2 = LoadCheckPicture( hb_parc( 20 ), &image2Alpha );
    }
 
    // Initialize the internal structure.
-   if( !InsertCheck( hbutton, himage, himage2, BtnWidth, hb_parl( 22 ), hb_parl( 21 ) ) )
+   if( !InsertCheck( hbutton, himage, himage2, imageAlpha, image2Alpha, BtnWidth, hb_parl( 22 ), hb_parl( 21 ) ) )
    {
       if( himage )
       {
@@ -544,18 +701,20 @@ HB_FUNC( REPLACECHECKIMAGE )
 {
    HBITMAP  himage = NULL;
    HBITMAP  himage2 = NULL;
+   BOOL     imageAlpha = FALSE;
+   BOOL     image2Alpha = FALSE;
 
    if( hb_parc( 2 ) != NULL )
    {
-      himage = HMG_LoadPicture( hb_parc( 2 ), -1, -1, NULL, 0, 0, -1, 0, HB_FALSE, 255 );
+      himage = LoadCheckPicture( hb_parc( 2 ), &imageAlpha );
    }
 
    if( hb_parc( 3 ) != NULL )
    {
-      himage2 = HMG_LoadPicture( hb_parc( 3 ), -1, -1, NULL, 0, 0, -1, 0, HB_FALSE, 255 );
+      himage2 = LoadCheckPicture( hb_parc( 3 ), &image2Alpha );
    }
 
-   if( !InsertCheck( ( HWND ) HB_PARNL( 1 ), himage, himage2, hb_parni( 4 ), hb_parl( 5 ), hb_parl( 6 ) ) )
+   if( !InsertCheck( ( HWND ) HB_PARNL( 1 ), himage, himage2, imageAlpha, image2Alpha, hb_parni( 4 ), hb_parl( 5 ), hb_parl( 6 ) ) )
    {
       if( himage )
       {

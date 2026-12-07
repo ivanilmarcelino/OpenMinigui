@@ -42,7 +42,7 @@
 
     "HWGUI"
     Copyright 2001-2021 Alexander S.Kresin <alex@kresin.ru>
- ---------------------------------------------------------------------------*/
+---------------------------------------------------------------------------*/
 #include <mgdefs.h>
 
 #if defined( _MSC_VER )
@@ -77,15 +77,17 @@ extern HB_EXPORT PHB_ITEM  Rect2Array( RECT *rc );
 
 extern void                hmg_ErrorExit( LPCTSTR lpMessage, DWORD dwError, BOOL bExit );
 
-typedef HMODULE ( __stdcall *SHGETFOLDERPATH ) ( HWND, int, HANDLE, DWORD, LPTSTR );
-
 #ifdef UNICODE
-LPWSTR   AnsiToWide( LPCSTR );
-LPSTR    WideToAnsi( LPWSTR );
+LPWSTR                     AnsiToWide( LPCSTR );
+LPSTR                      WideToAnsi( LPWSTR );
 #endif
 
 // Minigui Resources control system
-void     RegisterResource( HANDLE hResource, LPCSTR szType );
+void                       RegisterResource( HANDLE hResource, LPCSTR szType );
+
+/* From c_dark.c – dark palette when SET DARKMODE is on, else GetSysColor */
+extern COLORREF            HMG_SysColor( int nIndex );
+typedef HMODULE ( __stdcall *SHGETFOLDERPATH ) ( HWND, int, HANDLE, DWORD, LPTSTR );
 
 /*
    wapi_GetProcAddress
@@ -1720,7 +1722,7 @@ HB_FUNC( SETBKCOLOR )
 */
 HB_FUNC( GETSYSCOLOR )
 {
-   hmg_ret_DWORD( GetSysColor( hb_parni( 1 ) ) );
+   hmg_ret_DWORD( HMG_SysColor( hb_parni( 1 ) ) );
 }
 
 /*

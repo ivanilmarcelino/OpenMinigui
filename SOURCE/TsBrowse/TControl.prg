@@ -279,18 +279,32 @@ RETURN NIL
 
 METHOD DelVars( hControl ) CLASS TControl
 
-   LOCAL nAt := iif( ! Empty( _TSB_aControlhWnd ), ;
-      AScan( _TSB_aControlhWnd, {| hCtrl | hCtrl == Self:hWnd } ), 0 )
+   LOCAL nAt
 
+   // Remove registrations by object identity, not by HWND alone.
+   // HWND values can be reused after a native window is destroyed.
+   // Scan backwards so every stale/duplicate entry for this object is removed.
    HB_SYMBOL_UNUSED( hControl )
 
-   IF nAt != 0
-      ADel( _TSB_aControlhWnd, nAt )
-      ASize( _TSB_aControlhWnd, Len( _TSB_aControlhWnd ) - 1 )
-      ADel( _TSB_aControlObjects, nAt )
-      ASize( _TSB_aControlObjects, Len( _TSB_aControlObjects ) - 1 )
-      ADel( _TSB_aClientMDIhWnd, nAt )
-      ASize( _TSB_aClientMDIhWnd, Len( _TSB_aClientMDIhWnd ) - 1 )
+   IF ValType( _TSB_aControlObjects ) == "A"
+      FOR nAt := Len( _TSB_aControlObjects ) TO 1 STEP -1
+         IF _TSB_aControlObjects[ nAt ] == Self
+            IF ValType( _TSB_aControlhWnd ) == "A" .AND. ;
+                  Len( _TSB_aControlhWnd ) >= nAt
+               ADel( _TSB_aControlhWnd, nAt )
+               ASize( _TSB_aControlhWnd, Len( _TSB_aControlhWnd ) - 1 )
+            ENDIF
+
+            ADel( _TSB_aControlObjects, nAt )
+            ASize( _TSB_aControlObjects, Len( _TSB_aControlObjects ) - 1 )
+
+            IF ValType( _TSB_aClientMDIhWnd ) == "A" .AND. ;
+                  Len( _TSB_aClientMDIhWnd ) >= nAt
+               ADel( _TSB_aClientMDIhWnd, nAt )
+               ASize( _TSB_aClientMDIhWnd, Len( _TSB_aClientMDIhWnd ) - 1 )
+            ENDIF
+         ENDIF
+      NEXT
    ENDIF
 
 RETURN NIL

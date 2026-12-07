@@ -381,9 +381,10 @@ RETURN
  *    cName    - String: Internal name.
  *    cImage   - String: Optional bitmap path.
  *    hFont    - Mixed: Font name or handle.
+ *    cIcon    - String: Optional ICO resource/file for a nested popup.
  */
-PROCEDURE _DefineMenuPopup( cCaption, cName, cImage, hFont )
-   LOCAL nLevel, hPopup, hParentPopup, k, cForm, mVar, nStyle, lMain
+PROCEDURE _DefineMenuPopup( cCaption, cName, cImage, hFont, cIcon )
+   LOCAL nLevel, hPopup, hParentPopup, k, cForm, mVar, nStyle, lMain, hIcon
 
    // Convert font name to handle if necessary
    IF ISCHARACTER( hFont )
@@ -450,6 +451,21 @@ PROCEDURE _DefineMenuPopup( cCaption, cName, cImage, hFont )
    _HMG_aControlPicture[ k ] := cImage
    _HMG_aControlPageMap[ k ] := iif( lMain, _HMG_xMainMenuHandle, _HMG_xContextMenuHandle )
    _HMG_aControlSpacing[ k ] := hPopup
+
+   // An icon belongs to the parent menu item representing this nested popup.
+   // The top-level popup is attached to the menu bar in _EndMenuPopup.
+   IF ValType( cIcon ) == 'C' .AND. ! Empty( cIcon )
+      IF nLevel > 1
+         hIcon := MenuItem_SetIcon( hParentPopup, hPopup, cIcon )
+         IF Empty( hIcon )
+            MsgMiniGuiError( "Cannot load POPUP icon: " + cIcon )
+         ELSE
+            _HMG_aControlBrushHandle[ k ] := hIcon
+         ENDIF
+      ELSE
+         MsgMiniGuiError( "POPUP ... ICON requires a nested POPUP." )
+      ENDIF
+   ENDIF
 
    _RunControlInit( k, mVar )
 RETURN

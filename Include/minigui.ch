@@ -222,6 +222,7 @@
 #include "i_report.ch"
 #include "i_lang.ch"
 #include "i_this.ch"
+#include "i_gdip_buttonex_props.ch"
 #include "i_hyperlink.ch"
 #include "i_zip.ch"
 #include "i_graph.ch"
@@ -243,6 +244,9 @@
 #include "i_progresswheel.ch"
 #include "i_rating.ch"
 #include "i_splitter.ch"
+#include "i_darkmode.ch"
+#include "i_dpi.ch"
+#include "i_toggle.ch"
 
 #ifdef _MIXEDMODE_
   ANNOUNCE HB_GTSYS

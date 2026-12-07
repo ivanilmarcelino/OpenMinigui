@@ -64,7 +64,7 @@
 	[ COLORINNER <ColorInner> ]	;
    =>;
 	_DefineProgressWheel ( <(name)>, <(parent)>, <col>, <row>, <w>, <h>, ;
-		<v>, <StartAngle>, <InnerSize>, <GradientMode>, <ShowText>, <lo>, <hi>, ;
+		<v>, <StartAngle>, <InnerSize>, <GradientMode>, <.ShowText.>, <lo>, <hi>, ;
 		<ColorDoneMin>, <ColorDoneMax>, <ColorRemain>, <ColorInner> )
 
 

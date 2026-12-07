@@ -48,7 +48,6 @@
    Parts of this code are contributed and used here under permission of the
    author: Copyright 2016 (C) P.Chornyj <myorg63@mail.ru>
  */
-
 #include <mgdefs.h>
 #include <shellapi.h>
 
@@ -84,10 +83,10 @@ HB_FUNC( COPYICON )
 {
    // Retrieve the icon handle from the first Harbour parameter
    HICON hIcon = CopyIcon( hmg_par_raw_HICON( 1 ) );
-   
+
    // Register the new handle in the HMG internal resource table
    RegisterResource( hIcon, "ICON" );
-   
+
    // Return the raw handle back to the Harbour virtual machine
    hmg_ret_raw_HANDLE( hIcon );
 }
@@ -109,10 +108,10 @@ HB_FUNC( COPYICON )
 HB_FUNC( DESTROYICON )
 {
    HICON hIcon = hmg_par_raw_HICON( 1 );
-   
+
    // Unregister from HMG tracking before physical destruction
    DelResource( hIcon );
-   
+
    // Call Windows API to free GDI resources
    hb_retl( DestroyIcon( hIcon ) );
 }
@@ -136,7 +135,7 @@ HB_FUNC( DUPLICATEICON )
 {
    // NULL instance indicates the icon is not associated with a specific module
    HICON hIcon = DuplicateIcon( NULL, hmg_par_raw_HICON( 1 ) );
-   
+
    RegisterResource( hIcon, "ICON" );
    hmg_ret_raw_HANDLE( hIcon );
 }
@@ -168,7 +167,6 @@ HB_FUNC( LOADICON )
    hIcon = LoadIcon( hInst, HB_ISCHAR( 2 ) ? pW : ( LPCWSTR ) MAKEINTRESOURCE( hb_parni( 2 ) ) );
    hb_xfree( pW );
 #endif
-
    RegisterResource( hIcon, "ICON" );
    hmg_ret_raw_HANDLE( hIcon );
 }
@@ -270,7 +268,7 @@ HB_FUNC( EXTRACTICONEX )
       if( nIconCount > 0 )
       {
          RegisterResource( hIcon, "ICON" );
-         hb_reta( 2 ); // Return array with handle and ID
+         hb_reta( 2 );  // Return array with handle and ID
          hmg_storvnl_HANDLE( hIcon, -1, 1 );
          HB_STORNI( nIconId, -1, 2 );
       }
@@ -304,7 +302,7 @@ HB_FUNC( ISHICON )
    if( bIsIcon )
    {
       bIsIcon = ii.fIcon;
-      
+
       // GetIconInfo creates new bitmap handles that MUST be deleted by the caller
       if( ii.hbmMask )
       {
@@ -351,7 +349,7 @@ HB_FUNC( LOADICONBYNAME )
 
       // Attempt 1: Load from internal resources
       hIcon = ( HICON ) LoadImage( hInst, pszName, IMAGE_ICON, cx, cy, LR_DEFAULTCOLOR );
-      
+
       // Attempt 2: If not in resources, try loading from an external file
       if( !hIcon )
       {
@@ -398,7 +396,7 @@ HB_FUNC( DRAWICONEX )
    BOOL     bResult;
    HWND     hWnd = hmg_par_raw_HWND( 1 );
    HICON    hIcon = hmg_par_raw_HICON( 4 );
-   
+
    // Validation to prevent crashes on invalid handles
    if( !IsWindow( hWnd ) || hIcon == NULL )
    {
@@ -407,10 +405,10 @@ HB_FUNC( DRAWICONEX )
    }
 
    hDC = GetDC( hWnd );
-   
+
    // Create a brush with the specified background color for flicker-free drawing
    hBrush = CreateSolidBrush( hmg_par_COLORREF( 7 ) );
-   
+
    // Perform the actual drawing using the extended Windows API
    bResult = DrawIconEx( hDC, hb_parni( 2 ), hb_parni( 3 ), hIcon, hb_parni( 5 ), hb_parni( 6 ), 0, hBrush, DI_NORMAL );
 

@@ -17,11 +17,12 @@
 
 -w3 -es2 -ko -q0
 
-{!DEBUG&(allbcc|allmingw)|msvc|msvc64}-l
+{!DEBUG&bcc|bcc64|allmingw|allmsvc}-l
+{DEBUG}-cflag=-D_DEBUG
 
 -warn=max
 
-{msvc|msvc64}-cflag=-D_CRT_SECURE_NO_WARNINGS
+{allmsvc}-cflag=-D_CRT_SECURE_NO_WARNINGS
 
 -hbx=../include/hmg.hbx
 
@@ -36,9 +37,11 @@ c_combo.c
 c_controlmisc.c
 c_cuebanner.c
 c_cursor.c
+c_dark.c
 c_datepicker.c
 c_dialog.c
 c_dialogs.c
+c_dpi.c
 c_draw.c
 c_error.c
 c_editbox.c
@@ -63,6 +66,7 @@ c_media.c
 c_menu.c
 c_monitors.c
 c_monthcal.c
+c_moderntab.c
 c_msgbox.c
 c_nonclient.c
 c_pager.c
@@ -80,7 +84,9 @@ c_tab.c
 c_taskdlgs.c
 c_textbox.c
 c_timer.c
+c_toast.c
 c_toolbar.c
+c_toggle.c
 c_tooltip.c
 c_tree.c
 {UNICODE}c_unicode.c
@@ -92,13 +98,16 @@ c_windowsMDI.c
 c_winprop.c
 c_winxp.c
 dbinsert.c
+gdip_buttonex_draw.c
 hbgdiplus.c
 ErrorSys.prg
+gdip_buttonex.prg
 h_activex.prg
 h_alert.prg
 h_animate.prg
 h_browse.prg
 h_btntextbox.prg
+h_busy.prg
 h_button.prg
 h_buttonex.prg
 h_checkbox.prg
@@ -110,10 +119,12 @@ h_combo.prg
 h_comboex.prg
 h_controlmisc.prg
 h_crypt.prg
+h_dark.prg
 h_datepicker.prg
 h_dbf_aux.prg
 h_dialog.prg
 h_dialogs.prg
+h_dpi.prg
 h_draw.prg
 h_edit.prg
 h_edit_ex.prg
@@ -172,6 +183,7 @@ h_tab.prg
 h_taskdlg.prg
 h_textbox.prg
 h_timer.prg
+h_toggle.prg
 h_toolbar.prg
 h_tree.prg
 h_wbrush.prg

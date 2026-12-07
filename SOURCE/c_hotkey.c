@@ -117,11 +117,7 @@ HB_FUNC( INITHOTKEY )
  */
 HB_FUNC( RELEASEHOTKEY )
 {
-   hb_retl( 
-      UnregisterHotKey
-      (
-         hmg_par_raw_HWND( 1 ),     // Window handle associated with the hotkey
-         hb_parni( 2 )              // Unique identifier of the hotkey
-      )
-   );
+   hb_retl( UnregisterHotKey( hmg_par_raw_HWND( 1 ), // Window handle associated with the hotkey
+   hb_parni( 2 ) // Unique identifier of the hotkey
+   ) );
 }

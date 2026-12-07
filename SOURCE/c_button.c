@@ -64,7 +64,38 @@
 #endif
 
 // Function declarations (some for image manipulation and button customization)
-static HBRUSH     CreateGradientBrush( HDC hDC, INT nWidth, INT nHeight, COLORREF Color1, COLORREF Color2 );
+static HBRUSH  CreateGradientBrush( HDC hDC, INT nWidth, INT nHeight, COLORREF Color1, COLORREF Color2 );
+
+/* Project PNG path: preserve alpha for owner-drawn buttons. */
+HBITMAP        HMG_LoadPngPicture( const char *, int, int, HWND, int, long, BOOL );
+BOOL           HMG_DrawPngBitmap( HDC, HBITMAP, int, int, int, int, BOOL );
+HB_FUNC_EXTERN( DRAWGLYPH );
+
+HB_FUNC( PNGDRAWGLYPH )
+{
+   BITMAP   bm;
+   HBITMAP  bitmap = hmg_par_raw_HBITMAP( 6 );
+   int      w = hb_parni( 4 ), h = hb_parni( 5 );
+   if( GetObject( bitmap, sizeof( bm ), &bm ) )
+   {
+      if( w <= 0 )
+      {
+         w = bm.bmWidth;
+      }
+
+      if( h <= 0 )
+      {
+         h = bm.bmHeight;
+      }
+
+      if( HMG_DrawPngBitmap( hmg_par_raw_HDC( 1 ), bitmap, hb_parni( 2 ), hb_parni( 3 ), w, h, hb_parl( 8 ) ) )
+      {
+         return;
+      }
+   }
+
+   HB_FUNC_EXEC( DRAWGLYPH );
+}
 
 HBITMAP           HMG_LoadPicture
                   (
@@ -138,7 +169,6 @@ HB_FUNC( INITBUTTON )
 #endif
    DWORD    Style = BS_NOTIFY | WS_CHILD | ( hb_parl( 14 ) ? BS_DEFPUSHBUTTON : BS_PUSHBUTTON );
 
-   // Add optional styles based on parameters
    if( hb_parl( 10 ) )
    {
       Style |= BS_FLAT;                   // Flat style
@@ -159,7 +189,6 @@ HB_FUNC( INITBUTTON )
       Style |= BS_MULTILINE;              // Multiline button text
    }
 
-   // Create button window
    hmg_ret_raw_HWND
    (
       CreateWindowEx
@@ -248,7 +277,6 @@ HB_FUNC( INITIMAGEBUTTON )
       Style |= WS_TABSTOP;       // Enable tab stop
    }
 
-   // Create button window with specified style and parameters
    hbutton = CreateWindowEx
       (
          0,
@@ -268,16 +296,12 @@ HB_FUNC( INITIMAGEBUTTON )
 #ifdef UNICODE
    hb_xfree( lpWindowName );     // Free allocated memory for Unicode text
 #endif
-
-   // If no icon provided, load a bitmap as button image
    if( HB_ISNIL( 14 ) )
    {
       if( !hb_parl( 17 ) )
       {
-         // Load bitmap image
          himage = ( HWND ) HMG_LoadPicture( hb_parc( 8 ), -1, -1, hwnd, 0, hb_parl( 10 ) ? 0 : 1, -1, 0, HB_FALSE, 255 );
 
-         // Set the loaded bitmap as button image
          SendMessage( hbutton, BM_SETIMAGE, ( WPARAM ) IMAGE_BITMAP, ( LPARAM ) himage );
 
          hb_reta( 2 );
@@ -286,7 +310,6 @@ HB_FUNC( INITIMAGEBUTTON )
       }
       else
       {
-         // Create an image list and set it to button
          himl = HMG_SetButtonImageList( hbutton, hb_parc( 8 ), hb_parl( 10 ) ? 0 : 1, BUTTON_IMAGELIST_ALIGN_CENTER );
 
          hb_reta( 2 );
@@ -298,7 +321,6 @@ HB_FUNC( INITIMAGEBUTTON )
    {
       if( !hb_parl( 15 ) )
       {
-         // Load icon from resources or file
          hIcon = ( HICON ) LoadImage( GetResources(), lpIconName, IMAGE_ICON, 0, 0, LR_DEFAULTCOLOR );
 
          if( hIcon == NULL )
@@ -308,7 +330,6 @@ HB_FUNC( INITIMAGEBUTTON )
       }
       else
       {
-         // Extract icon from specified file
          hIcon = ( HICON ) ExtractIcon( GetInstance(), lpIconName, hb_parni( 16 ) );
 
          if( hIcon == NULL )
@@ -318,17 +339,14 @@ HB_FUNC( INITIMAGEBUTTON )
       }
 
 #ifdef UNICODE
-      hb_xfree( lpIconName );           // Free allocated memory for Unicode text
+      hb_xfree( lpIconName );             // Free allocated memory for Unicode text
 #endif
-
-      // Handle image list or single icon setting
       if( hb_parl( 17 ) )
       {
          BITMAP            bm;
          ICONINFO          sIconInfo;
          BUTTON_IMAGELIST  bi;
 
-         // Extract icon info to create an image list for the button
          if( GetIconInfo( hIcon, &sIconInfo ) )
          {
             GetObject( sIconInfo.hbmColor, sizeof( BITMAP ), ( LPVOID ) & bm );
@@ -343,13 +361,11 @@ HB_FUNC( INITIMAGEBUTTON )
                DeleteObject( sIconInfo.hbmColor );
             }
 
-            // Create image list and add icon
             himl = ImageList_Create( bm.bmWidth, bm.bmHeight, ILC_COLOR32 | ILC_MASK, 1, 0 );
             ImageList_AddIcon( himl, hIcon );
 
             DestroyIcon( hIcon );
 
-            // Set image list properties
             bi.himl = himl;
             bi.margin.left = 10;
             bi.margin.top = 10;
@@ -366,7 +382,6 @@ HB_FUNC( INITIMAGEBUTTON )
       }
       else
       {
-         // Set icon as button image
          SendMessage( hbutton, BM_SETIMAGE, ( WPARAM ) IMAGE_ICON, ( LPARAM ) hIcon );
 
          hb_reta( 2 );
@@ -419,18 +434,13 @@ HB_FUNC( INITOWNERBUTTON )
    LPCWSTR  lpImageName = AnsiToWide( ( char * ) hb_parc( 8 ) );  // Image file name (bitmap)
    LPCWSTR  lpIconName = AnsiToWide( ( char * ) hb_parc( 14 ) );  // Icon file name
 #endif
-
-   // Button style configuration based on parameters
    DWORD    Style = BS_NOTIFY | WS_CHILD | BS_OWNERDRAW | ( hb_parl( 13 ) ? BS_DEFPUSHBUTTON : BS_PUSHBUTTON ) | ( HB_ISNIL( 14 ) ? BS_BITMAP : BS_ICON );
    UINT     ImgStyle = hb_parl( 10 ) ? 0 : LR_LOADTRANSPARENT;    // Image transparency setting
-
-   // Apply flat button style if parameter 9 is true
    if( hb_parl( 9 ) )
    {
       Style |= BS_FLAT;
    }
 
-   // Set visibility and tabstop styles based on parameters
    if( !hb_parl( 11 ) )
    {
       Style |= WS_VISIBLE;
@@ -441,7 +451,6 @@ HB_FUNC( INITOWNERBUTTON )
       Style |= WS_TABSTOP;
    }
 
-   // Create the button window with specified styles and dimensions
    hbutton = CreateWindowEx
       (
          0,             // Extended window style
@@ -458,77 +467,50 @@ HB_FUNC( INITOWNERBUTTON )
          NULL                             // Additional data
       );
 
-   // Subclass the button to use a custom window procedure
    SetProp( hbutton, TEXT( "oldbtnproc" ), ( HANDLE ) ( LONG_PTR ) GetWindowLongPtr( hbutton, GWLP_WNDPROC ) );
    SubclassWindow2( hbutton, OwnButtonProc );
 
-   // Check if using a bitmap or icon and load accordingly
    if( HB_ISNIL( 14 ) )
    {
-      // Load bitmap image for the button
-      himage = ( HWND ) LoadImage
-         (
-            GetResources(),
-            lpImageName,
-            IMAGE_BITMAP,
-            HB_MAX( hb_parnidef( 15, 0 ), 0 ),
-            HB_MAX( hb_parnidef( 16, 0 ), 0 ),
-            LR_LOADMAP3DCOLORS | ImgStyle
-         );
+      himage = ( HWND ) LoadImage( GetResources(), lpImageName, IMAGE_BITMAP, HB_MAX( hb_parnidef( 15, 0 ), 0 ), HB_MAX( hb_parnidef( 16, 0 ), 0 ), LR_LOADMAP3DCOLORS | ImgStyle );
 
       // Fallback to loading from file if not found in resources
       if( himage == NULL )
       {
-         himage = ( HWND ) LoadImage
-            (
-               NULL,
-               lpImageName,
-               IMAGE_BITMAP,
-               HB_MAX( hb_parnidef( 15, 0 ), 0 ),
-               HB_MAX( hb_parnidef( 16, 0 ), 0 ),
-               LR_LOADFROMFILE | LR_LOADMAP3DCOLORS | ImgStyle
-            );
+         himage = ( HWND ) LoadImage( NULL, lpImageName, IMAGE_BITMAP, HB_MAX( hb_parnidef( 15, 0 ), 0 ), HB_MAX( hb_parnidef( 16, 0 ), 0 ), LR_LOADFROMFILE | LR_LOADMAP3DCOLORS | ImgStyle );
       }
 
-      // Return handles for the button and image
+      /* Remember IMAGESIZE so hover replacements keep the same dimensions. */
+      SetProp( hbutton, TEXT( "PNGWidth" ), ( HANDLE ) ( INT_PTR ) hb_parnidef( 15, -1 ) );
+      SetProp( hbutton, TEXT( "PNGHeight" ), ( HANDLE ) ( INT_PTR ) hb_parnidef( 16, -1 ) );
+      if( himage == NULL )
+      {
+         himage = ( HWND ) HMG_LoadPngPicture( hb_parc( 8 ), hb_parnidef( 15, -1 ), hb_parnidef( 16, -1 ), hbutton, 1, -1, TRUE );
+         if( himage )
+         {
+            RegisterResource( himage, "BMP" );
+         }
+      }
+
       hb_reta( 2 );
       hmg_storvnl_HANDLE( hbutton, -1, 1 );
       hmg_storvnl_HANDLE( himage, -1, 2 );
    }
    else
    {
-      // Load icon for the button
-      hIcon = ( HICON ) LoadImage
-         (
-            GetResources(),
-            lpIconName,
-            IMAGE_ICON,
-            HB_MAX( hb_parnidef( 15, 0 ), 0 ),
-            HB_MAX( hb_parnidef( 16, 0 ), 0 ),
-            LR_DEFAULTCOLOR
-         );
+      hIcon = ( HICON ) LoadImage( GetResources(), lpIconName, IMAGE_ICON, HB_MAX( hb_parnidef( 15, 0 ), 0 ), HB_MAX( hb_parnidef( 16, 0 ), 0 ), LR_DEFAULTCOLOR );
 
       // Fallback to loading icon from file if not found in resources
       if( hIcon == NULL )
       {
-         hIcon = ( HICON ) LoadImage
-            (
-               NULL,
-               lpIconName,
-               IMAGE_ICON,
-               HB_MAX( hb_parnidef( 15, 0 ), 0 ),
-               HB_MAX( hb_parnidef( 16, 0 ), 0 ),
-               LR_LOADFROMFILE | LR_DEFAULTCOLOR
-            );
+         hIcon = ( HICON ) LoadImage( NULL, lpIconName, IMAGE_ICON, HB_MAX( hb_parnidef( 15, 0 ), 0 ), HB_MAX( hb_parnidef( 16, 0 ), 0 ), LR_LOADFROMFILE | LR_DEFAULTCOLOR );
       }
 
-      // Extract icon from file if LoadImage fails
       if( hIcon == NULL )
       {
          hIcon = ( HICON ) ExtractIcon( GetInstance(), lpIconName, 0 );
       }
 
-      // Return handles for the button and icon
       hb_reta( 2 );
       hmg_storvnl_HANDLE( hbutton, -1, 1 );
       hmg_storvnl_HANDLE( hIcon, -1, 2 );
@@ -568,38 +550,29 @@ HB_FUNC( _SETBTNPICTURE )
 #else
    LPWSTR   lpImageName = AnsiToWide( ( char * ) hb_parc( 2 ) );  // Image file name in UNICODE
 #endif
-
-   // Load the bitmap image from resources or file
-   himage = ( HWND ) LoadImage
-      (
-         GetResources(),
-         lpImageName,
-         IMAGE_BITMAP,
-         HB_MAX( hb_parnidef( 3, 0 ), 0 ),
-         HB_MAX( hb_parnidef( 4, 0 ), 0 ),
-         LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT
-      );
+   himage = ( HWND ) LoadImage( GetResources(), lpImageName, IMAGE_BITMAP, HB_MAX( hb_parnidef( 3, 0 ), 0 ), HB_MAX( hb_parnidef( 4, 0 ), 0 ), LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT );
 
    if( himage == NULL )
    {
-      himage = ( HWND ) LoadImage
-         (
-            NULL,
-            lpImageName,
-            IMAGE_BITMAP,
-            HB_MAX( hb_parnidef( 3, 0 ), 0 ),
-            HB_MAX( hb_parnidef( 4, 0 ), 0 ),
-            LR_LOADFROMFILE | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT
-         );
+      himage = ( HWND ) LoadImage( NULL, lpImageName, IMAGE_BITMAP, HB_MAX( hb_parnidef( 3, 0 ), 0 ), HB_MAX( hb_parnidef( 4, 0 ), 0 ), LR_LOADFROMFILE | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT );
    }
 
-   // Attempt to load as picture if LoadImage fails
    if( himage == NULL )
    {
-      himage = ( HWND ) HMG_LoadPicture( hb_parc( 2 ), hb_parni( 3 ), hb_parni( 4 ), hwnd, 0, 1, -1, 0, HB_FALSE, 255 );
+      int   fixedWidth = ( int ) ( INT_PTR ) GetProp( hwnd, TEXT( "PNGWidth" ) );
+      int   fixedHeight = ( int ) ( INT_PTR ) GetProp( hwnd, TEXT( "PNGHeight" ) );
+
+      /* _SetPicture replaces its cached dimensions with the resource size.
+         Explicit IMAGESIZE belongs to the control and must take precedence. */
+      int   width = fixedWidth > 0 ? fixedWidth : hb_parnidef( 3, -1 );
+      int   height = fixedHeight > 0 ? fixedHeight : hb_parnidef( 4, -1 );
+      himage = ( HWND ) HMG_LoadPngPicture( hb_parc( 2 ), width, height, hwnd, 1, -1, TRUE );
+      if( himage == NULL )
+      {
+         himage = ( HWND ) HMG_LoadPicture( hb_parc( 2 ), width, height, hwnd, 0, 1, -1, 0, HB_FALSE, 255 );
+      }
    }
 
-   // Set the loaded bitmap as the button's image
    SendMessage( hwnd, BM_SETIMAGE, ( WPARAM ) IMAGE_BITMAP, ( LPARAM ) himage );
 
    RegisterResource( himage, "BMP" );  // Register the bitmap resource
@@ -681,30 +654,18 @@ HB_FUNC( _SETBTNICON )
 #else
    LPWSTR   lpIconName = AnsiToWide( ( char * ) hb_parc( 2 ) );   // Icon file name in UNICODE
 #endif
-
-   // Load the icon from resources or file
    hIcon = ( HICON ) LoadImage( GetResources(), lpIconName, IMAGE_ICON, HB_MAX( hb_parnidef( 3, 0 ), 0 ), HB_MAX( hb_parnidef( 4, 0 ), 0 ), LR_DEFAULTCOLOR );
 
    if( hIcon == NULL )
    {
-      hIcon = ( HICON ) LoadImage
-         (
-            NULL,
-            lpIconName,
-            IMAGE_ICON,
-            HB_MAX( hb_parnidef( 3, 0 ), 0 ),
-            HB_MAX( hb_parnidef( 4, 0 ), 0 ),
-            LR_LOADFROMFILE | LR_DEFAULTCOLOR
-         );
+      hIcon = ( HICON ) LoadImage( NULL, lpIconName, IMAGE_ICON, HB_MAX( hb_parnidef( 3, 0 ), 0 ), HB_MAX( hb_parnidef( 4, 0 ), 0 ), LR_LOADFROMFILE | LR_DEFAULTCOLOR );
    }
 
-   // Extract icon if loading failed
    if( hIcon == NULL )
    {
       hIcon = ( HICON ) ExtractIcon( GetInstance(), lpIconName, 0 );
    }
 
-   // Set the icon as the button's image
    SendMessage( hmg_par_raw_HWND( 1 ), BM_SETIMAGE, ( WPARAM ) IMAGE_ICON, ( LPARAM ) hIcon );
 
    RegisterResource( hIcon, "ICON" );     // Register the icon resource
@@ -1035,8 +996,28 @@ LRESULT CALLBACK OwnButtonProc( HWND hButton, UINT Msg, WPARAM wParam, LPARAM lP
    switch( Msg )
    {
       case WM_DESTROY:
+         KillTimer( hButton, 0x504E4702 );
          SubclassWindow2( hButton, OldWndProc );
          RemoveProp( hButton, TEXT( "oldbtnproc" ) );
+         RemoveProp( hButton, TEXT( "PNGWidth" ) );
+         RemoveProp( hButton, TEXT( "PNGHeight" ) );
+         break;
+
+      case WM_TIMER:
+         if( wParam == 0x504E4702 )
+         {
+            POINT pt;
+            if( GetCursorPos( &pt ) )
+            {
+               HWND  underMouse = WindowFromPoint( pt );
+               if( underMouse != hButton && !IsChild( hButton, underMouse ) )
+               {
+                  SendMessage( hButton, WM_MOUSELEAVE, 0, 0 );
+               }
+            }
+
+            return 0;
+         }
          break;
 
       case WM_LBUTTONDBLCLK:
@@ -1048,7 +1029,8 @@ LRESULT CALLBACK OwnButtonProc( HWND hButton, UINT Msg, WPARAM wParam, LPARAM lP
          tme.dwFlags = TME_LEAVE;
          tme.hwndTrack = hButton;
          tme.dwHoverTime = 0;
-         _TrackMouseEvent( &tme );
+         TrackMouseEvent( &tme );
+         SetTimer( hButton, 0x504E4702, 50, NULL );
 
          if( !pSymbol )
          {
@@ -1071,6 +1053,7 @@ LRESULT CALLBACK OwnButtonProc( HWND hButton, UINT Msg, WPARAM wParam, LPARAM lP
          return( r != 0 ) ? r : DefWindowProc( hButton, Msg, wParam, lParam );
 
       case WM_MOUSELEAVE:
+         KillTimer( hButton, 0x504E4702 );
          if( !pSymbol )
          {
             pSymbol = hb_dynsymSymbol( hb_dynsymGet( "OBTNEVENTS" ) );
@@ -1115,14 +1098,11 @@ LRESULT CALLBACK OwnButtonProc( HWND hButton, UINT Msg, WPARAM wParam, LPARAM lP
  */
 HB_FUNC( CREATEBUTTONBRUSH )
 {
-   // Create a gradient brush by calling the helper function CreateGradientBrush
    // using the device context handle (HDC) and color values provided as arguments
    HBRUSH   hBrush = CreateGradientBrush( hmg_par_raw_HDC( 1 ), hb_parni( 2 ), hb_parni( 3 ), hmg_par_COLORREF( 4 ), hmg_par_COLORREF( 5 ) );
 
-   // Register the created brush as a resource so it can be managed and cleaned up
    RegisterResource( hBrush, "BRUSH" );
 
-   // Return the brush handle as the function's result
    hmg_ret_raw_HBRUSH( hBrush );
 }
 
@@ -1146,7 +1126,6 @@ HB_FUNC( CREATEBUTTONBRUSH )
  */
 static HBRUSH CreateGradientBrush( HDC hDC, INT nWidth, INT nHeight, COLORREF Color1, COLORREF Color2 )
 {
-   // Variables to hold handles and color calculations
    HDC      hDCComp;                      // Compatible device context for creating the gradient
    HBITMAP  hBitmap;                      // Bitmap to hold the gradient pattern
    HBRUSH   hBrush, hBrushOld, hBrushPat; // Brushes for gradient drawing and final pattern
@@ -1154,8 +1133,6 @@ static HBRUSH CreateGradientBrush( HDC hDC, INT nWidth, INT nHeight, COLORREF Co
    int      r1, g1, b1, r2, g2, b2; // RGB values for start and end colors
    int      nCount;                 // Number of gradient steps based on size
    int      i;                // Loop counter for gradient steps
-
-   // Extract RGB components of the two colors for gradient calculation
    r1 = GetRValue( Color1 );
    g1 = GetGValue( Color1 );
    b1 = GetBValue( Color1 );
@@ -1163,27 +1140,22 @@ static HBRUSH CreateGradientBrush( HDC hDC, INT nWidth, INT nHeight, COLORREF Co
    g2 = GetGValue( Color2 );
    b2 = GetBValue( Color2 );
 
-   // Create a compatible DC and bitmap for drawing the gradient pattern
    hDCComp = CreateCompatibleDC( hDC );
    hBitmap = CreateCompatibleBitmap( hDC, nWidth, nHeight );
    SelectObject( hDCComp, hBitmap );
 
-   // Initialize the rectangle to cover the entire button area
    rcF.left = 0;
    rcF.top = 0;
    rcF.right = nWidth;
    rcF.bottom = nHeight;
 
-   // Determine the number of gradient steps based on button size
    nCount = ( int ) ceil( ( double ) ( ( nWidth > nHeight ) ? nHeight : nWidth ) / 2 );
 
    // Draw the gradient by gradually changing the color in each step
    for( i = 0; i < nCount; i++ )
    {
-      // Calculate the color at the current gradient step
       hBrush = CreateSolidBrush( RGB( r1 + ( i * ( r2 - r1 ) / nCount ), g1 + ( i * ( g2 - g1 ) / nCount ), b1 + ( i * ( b2 - b1 ) / nCount ) ) );
 
-      // Select the brush into the DC and fill the rectangle with it
       hBrushOld = SelectObject( hDCComp, hBrush );
       FillRect( hDCComp, &rcF, hBrush );
 
@@ -1195,14 +1167,11 @@ static HBRUSH CreateGradientBrush( HDC hDC, INT nWidth, INT nHeight, COLORREF Co
       InflateRect( &rcF, -1, -1 );
    }
 
-   // Create a pattern brush from the gradient bitmap to use as a button background
    hBrushPat = CreatePatternBrush( hBitmap );
 
-   // Clean up the compatible DC and bitmap after creating the brush
    DeleteDC( hDCComp );
    DeleteObject( hBitmap );
 
-   // Return the gradient pattern brush
    return hBrushPat;
 }
 
@@ -1232,15 +1201,12 @@ HIMAGELIST HMG_SetButtonImageList( HWND hButton, const char *FileName, int Trans
    TCHAR             TempPath[MAX_PATH];  // Temporary file path for loading the image
    TCHAR             TempPathFileName[MAX_PATH];
 
-   // Load the image file into a bitmap object with transparency if needed
    hBitmap = HMG_LoadPicture( FileName, -1, -1, NULL, 0, 0, -1, 0, HB_TRUE, 255 );
    if( hBitmap == NULL )
    {
-      // If loading failed, return NULL
       return NULL;
    }
 
-   // Retrieve bitmap information (dimensions, color format, etc.)
    GetObject( hBitmap, sizeof( BITMAP ), &Bmp );
 
    // Get a temporary path and file name for saving the loaded image
@@ -1249,38 +1215,17 @@ HIMAGELIST HMG_SetButtonImageList( HWND hButton, const char *FileName, int Trans
    bmp_SaveFile( hBitmap, TempPathFileName );
    DeleteObject( hBitmap );
 
-   // Load the bitmap into an image list, using transparency if specified
    if( Transparent == 1 )
    {
-      himl = ImageList_LoadImage
-         (
-            GetResources(),
-            TempPathFileName,
-            Bmp.bmWidth,
-            6,
-            CLR_DEFAULT,
-            IMAGE_BITMAP,
-            LR_LOADFROMFILE | LR_CREATEDIBSECTION | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT
-         );
+      himl = ImageList_LoadImage( GetResources(), TempPathFileName, Bmp.bmWidth, 6, CLR_DEFAULT, IMAGE_BITMAP, LR_LOADFROMFILE | LR_CREATEDIBSECTION | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT );
    }
    else
    {
-      himl = ImageList_LoadImage
-         (
-            GetResources(),
-            TempPathFileName,
-            Bmp.bmWidth,
-            6,
-            CLR_NONE,
-            IMAGE_BITMAP,
-            LR_LOADFROMFILE | LR_CREATEDIBSECTION | LR_LOADMAP3DCOLORS
-         );
+      himl = ImageList_LoadImage( GetResources(), TempPathFileName, Bmp.bmWidth, 6, CLR_NONE, IMAGE_BITMAP, LR_LOADFROMFILE | LR_CREATEDIBSECTION | LR_LOADMAP3DCOLORS );
    }
 
-   // Delete the temporary file after loading the image
    DeleteFile( TempPathFileName );
 
-   // Set up the BUTTON_IMAGELIST structure with margin and alignment details
    bi.himl = himl;
    bi.margin.left = 10;
    bi.margin.top = 10;
@@ -1288,9 +1233,7 @@ HIMAGELIST HMG_SetButtonImageList( HWND hButton, const char *FileName, int Trans
    bi.margin.right = 10;
    bi.uAlign = uAlign;
 
-   // Assign the image list to the button control
    SendMessage( hButton, BCM_SETIMAGELIST, ( WPARAM ) 0, ( LPARAM ) & bi );
 
-   // Return the handle to the created image list
    return himl;
 }

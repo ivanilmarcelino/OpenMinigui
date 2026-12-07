@@ -952,22 +952,6 @@ RETURN ;
       GetSystemMetrics( SM_CYSCREEN )
 
 /**
- * Gets the width of a vertical scrollbar.
- * @return Width of the vertical scrollbar in pixels.
- */
-FUNCTION GetVScrollBarWidth ()
-RETURN ;
-      GetSystemMetrics( SM_CXVSCROLL )
-
-/**
- * Gets the height of a horizontal scrollbar.
- * @return Height of the horizontal scrollbar in pixels.
- */
-FUNCTION GetHScrollBarHeight ()
-RETURN ;
-      GetSystemMetrics( SM_CYHSCROLL )
-
-/**
  * Gets the height of a window's title bar.
  * @return Height of the title bar in pixels.
  */

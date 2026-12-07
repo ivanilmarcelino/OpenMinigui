@@ -43,7 +43,6 @@
     "HWGUI"
     Copyright 2001-2021 Alexander S.Kresin <alex@kresin.ru>
  ---------------------------------------------------------------------------*/
-
 #include <mgdefs.h>
 #include <commctrl.h>
 
@@ -269,7 +268,7 @@ HB_FUNC( INITIMAGECHECKBUTTON )
       // Load a standard bitmap using HMG's internal engine.
       // Parameters -1 for width/height indicate original image dimensions should be used.
       HBITMAP  himage = HMG_LoadPicture( hb_parc( 8 ), -1, -1, hmg_par_raw_HWND( 1 ), 0, hb_parl( 7 ) ? 0 : 1, -1, 0, HB_FALSE, 255 );
-      
+
       // Assign the bitmap to the button via Win32 API message.
       SendMessage( hbutton, BM_SETIMAGE, IMAGE_BITMAP, ( LPARAM ) himage );
 

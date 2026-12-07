@@ -44,6 +44,7 @@
     Copyright 2001-2021 Alexander S.Kresin <alex@kresin.ru>
 
    ---------------------------------------------------------------------------*/
+
 // Define Internet Explorer version (5.01) to ensure compatibility with older Windows components
 #define _WIN32_IE 0x0501
 
@@ -151,7 +152,7 @@ HB_FUNC( INITCOMBOBOX )
             hmg_par_raw_HWND( 1 ),     // Parent window handle
             hmg_par_raw_HMENU( 2 ),    // Menu handle
             GetInstance(),             // Application instance handle
-            NULL                       // Additional parameters
+            NULL                    // Additional parameters
          )
    );
 }
@@ -225,21 +226,7 @@ HB_FUNC( INITCOMBOBOXEX )
       Style |= CBS_NOINTEGRALHEIGHT;
    }
 
-   hCombo = CreateWindowEx
-      (
-         0,
-         WC_COMBOBOXEX,
-         TEXT( "" ),
-         Style,
-         hb_parni( 3 ),
-         hb_parni( 4 ),
-         hb_parni( 5 ),
-         hb_parni( 8 ),
-         hmg_par_raw_HWND( 1 ),
-         hmg_par_raw_HMENU( 2 ),
-         GetInstance(),
-         NULL
-      );
+   hCombo = CreateWindowEx( 0, WC_COMBOBOXEX, TEXT( "" ), Style, hb_parni( 3 ), hb_parni( 4 ), hb_parni( 5 ), hb_parni( 8 ), hmg_par_raw_HWND( 1 ), hmg_par_raw_HMENU( 2 ), GetInstance(), NULL );
 
    // Create ImageList if array of images is provided
    nCount = ( int ) hb_parinfa( 14, 0 );  // Get number of images

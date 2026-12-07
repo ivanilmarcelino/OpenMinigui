@@ -52,12 +52,13 @@
 #include <commctrl.h>
 
 #if ( defined( __BORLANDC__ ) && __BORLANDC__ < 1410 )
+
 // Button Class Name
 #define WC_BUTTON "Button"
+
 // Edit Class Name
 #define WC_EDIT   "Edit"
 #endif
-
 #if defined( _MSC_VER )
 #pragma warning( push )
 #pragma warning( disable : 4201 )
@@ -241,15 +242,7 @@ HB_FUNC( INITGETBOX )
             himage = ( HWND ) LoadImage( GetResources(), lpImageName, IMAGE_BITMAP, BtnWidth - 4, hb_parni( 6 ) - 6, LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT );
             if( himage == NULL )
             {
-               himage = ( HWND ) LoadImage
-                  (
-                     NULL,
-                     lpImageName,
-                     IMAGE_BITMAP,
-                     BtnWidth - 4,
-                     hb_parni( 6 ) - 6,
-                     LR_LOADFROMFILE | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT
-                  );
+               himage = ( HWND ) LoadImage( NULL, lpImageName, IMAGE_BITMAP, BtnWidth - 4, hb_parni( 6 ) - 6, LR_LOADFROMFILE | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT );
             }
          }
       }
@@ -284,27 +277,11 @@ HB_FUNC( INITGETBOX )
          if( bm.bmWidth > BtnWidth2 - 4 || bm.bmHeight > hb_parni( 6 ) - 5 )
          {
             DeleteObject( himage2 );
-            himage2 = ( HWND ) LoadImage
-               (
-                  GetResources(),
-                  lpImageName2,
-                  IMAGE_BITMAP,
-                  BtnWidth2 - 4,
-                  hb_parni( 6 ) - 6,
-                  LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT
-               );
+            himage2 = ( HWND ) LoadImage( GetResources(), lpImageName2, IMAGE_BITMAP, BtnWidth2 - 4, hb_parni( 6 ) - 6, LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT );
 
             if( himage2 == NULL )
             {
-               himage2 = ( HWND ) LoadImage
-                  (
-                     NULL,
-                     lpImageName2,
-                     IMAGE_BITMAP,
-                     BtnWidth2 - 4,
-                     hb_parni( 6 ) - 6,
-                     LR_LOADFROMFILE | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT
-                  );
+               himage2 = ( HWND ) LoadImage( NULL, lpImageName2, IMAGE_BITMAP, BtnWidth2 - 4, hb_parni( 6 ) - 6, LR_LOADFROMFILE | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT );
             }
          }
       }
@@ -334,20 +311,7 @@ HB_FUNC( INITGETBOX )
 
    if( fBtns )
    {
-      hBtn1 = CreateWindow
-         (
-            WC_BUTTON,
-            TEXT( "..." ),
-            ibtnStyle1,
-            hb_parni( 5 ) - BtnWidth - 3,
-            -1,
-            BtnWidth,
-            hb_parni( 6 ) - 2,
-            ( HWND ) hedit,
-            ( HMENU ) GBB1,
-            GetInstance(),
-            NULL
-         );
+      hBtn1 = CreateWindow( WC_BUTTON, TEXT( "..." ), ibtnStyle1, hb_parni( 5 ) - BtnWidth - 3, -1, BtnWidth, hb_parni( 6 ) - 2, ( HWND ) hedit, ( HMENU ) GBB1, GetInstance(), NULL );
    }
    else
    {
@@ -356,20 +320,7 @@ HB_FUNC( INITGETBOX )
 
    if( fBtn2 )
    {
-      hBtn2 = CreateWindow
-         (
-            WC_BUTTON,
-            TEXT( "..." ),
-            ibtnStyle2,
-            hb_parni( 5 ) - BtnWidth - BtnWidth2 - 3,
-            -1,
-            BtnWidth,
-            hb_parni( 6 ) - 2,
-            ( HWND ) hedit,
-            ( HMENU ) GBB2,
-            GetInstance(),
-            NULL
-         );
+      hBtn2 = CreateWindow( WC_BUTTON, TEXT( "..." ), ibtnStyle2, hb_parni( 5 ) - BtnWidth - BtnWidth2 - 3, -1, BtnWidth, hb_parni( 6 ) - 2, ( HWND ) hedit, ( HMENU ) GBB2, GetInstance(), NULL );
    }
    else
    {
@@ -628,13 +579,16 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
          SubclassWindow2( hwnd, OldWndProc );
          RemoveProp( hwnd, TEXT( "OldWndProc" ) );
          return CallWindowProc( OldWndProc, hwnd, Msg, wParam, lParam );
+
       case WM_GETDLGCODE:
          return DLGC_WANTALLKEYS + DLGC_WANTARROWS + DLGC_WANTCHARS + DLGC_HASSETSEL;
+
       case EM_DISPLAYBAND:
          if( !pSymbol )
          {
             pSymbol = hb_dynsymSymbol( hb_dynsymGet( "OGETEVENTS" ) );
          }
+
          if( pSymbol )
          {
             hb_vmPushSymbol( pSymbol );
@@ -645,6 +599,7 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
             hb_vmPushNumInt( lParam );
             hb_vmDo( 4 );
          }
+
          r = hmg_par_LRESULT( -1 );
          if( r != 0 )
          {
@@ -654,11 +609,13 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
          {
             return DefWindowProc( hwnd, Msg, wParam, lParam );
          }
+
       case WM_CHAR:
          if( !pSymbol )
          {
             pSymbol = hb_dynsymSymbol( hb_dynsymGet( "OGETEVENTS" ) );
          }
+
          if( pSymbol )
          {
             hb_vmPushSymbol( pSymbol );
@@ -669,6 +626,7 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
             hb_vmPushNumInt( lParam );
             hb_vmDo( 4 );
          }
+
          r = hmg_par_LRESULT( -1 );
          if( r != 0 )
          {
@@ -678,11 +636,13 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
          {
             return DefWindowProc( hwnd, Msg, wParam, lParam );
          }
+
       case EM_CANPASTE:
          if( !pSymbol )
          {
             pSymbol = hb_dynsymSymbol( hb_dynsymGet( "OGETEVENTS" ) );
          }
+
          if( pSymbol )
          {
             hb_vmPushSymbol( pSymbol );
@@ -693,6 +653,7 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
             hb_vmPushNumInt( lParam );
             hb_vmDo( 4 );
          }
+
          r = hmg_par_LRESULT( -1 );
          if( r != 0 )
          {
@@ -702,11 +663,13 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
          {
             return CallWindowProc( OldWndProc, hwnd, Msg, wParam, lParam );
          }
+
       case WM_PASTE:
          if( !pSymbol )
          {
             pSymbol = hb_dynsymSymbol( hb_dynsymGet( "OGETEVENTS" ) );
          }
+
          if( pSymbol )
          {
             hb_vmPushSymbol( pSymbol );
@@ -717,6 +680,7 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
             hb_vmPushNumInt( lParam );
             hb_vmDo( 4 );
          }
+
          r = hmg_par_LRESULT( -1 );
          if( r != 0 )
          {
@@ -726,6 +690,7 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
          {
             return DefWindowProc( hwnd, Msg, wParam, lParam );
          }
+
       case WM_CONTEXTMENU:
       case WM_KILLFOCUS:
       case WM_SETFOCUS:
@@ -733,6 +698,7 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
          {
             pSymbol = hb_dynsymSymbol( hb_dynsymGet( "OGETEVENTS" ) );
          }
+
          if( pSymbol )
          {
             hb_vmPushSymbol( pSymbol );
@@ -743,6 +709,7 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
             hb_vmPushNumInt( lParam );
             hb_vmDo( 4 );
          }
+
          r = hmg_par_LRESULT( -1 );
          if( r != 0 )
          {
@@ -752,6 +719,7 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
          {
             return CallWindowProc( OldWndProc, hwnd, Msg, wParam, lParam );
          }
+
       case WM_LBUTTONDBLCLK:
       case WM_KEYDOWN:
       case WM_KEYUP:
@@ -759,6 +727,7 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
          {
             pSymbol = hb_dynsymSymbol( hb_dynsymGet( "OGETEVENTS" ) );
          }
+
          if( pSymbol )
          {
             hb_vmPushSymbol( pSymbol );
@@ -769,6 +738,7 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
             hb_vmPushNumInt( lParam );
             hb_vmDo( 4 );
          }
+
          r = hmg_par_LRESULT( -1 );
          if( r != 0 )
          {
@@ -778,11 +748,13 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
          {
             return DefWindowProc( hwnd, Msg, wParam, lParam );
          }
+
       case WM_CUT:
          if( !pSymbol )
          {
             pSymbol = hb_dynsymSymbol( hb_dynsymGet( "OGETEVENTS" ) );
          }
+
          if( pSymbol )
          {
             hb_vmPushSymbol( pSymbol );
@@ -793,6 +765,7 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
             hb_vmPushNumInt( lParam );
             hb_vmDo( 4 );
          }
+
          r = hmg_par_LRESULT( -1 );
          if( r != 0 )
          {
@@ -802,6 +775,7 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
          {
             return DefWindowProc( hwnd, Msg, wParam, lParam );
          }
+
       case WM_COMMAND:
          if( lParam != 0 && HIWORD( wParam ) == BN_CLICKED )
          {
@@ -809,6 +783,7 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
             {
                pSymbol = hb_dynsymSymbol( hb_dynsymGet( "OGETEVENTS" ) );
             }
+
             if( pSymbol )
             {
                hb_vmPushSymbol( pSymbol );
@@ -819,6 +794,7 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
                hb_vmPushNumInt( lParam );
                hb_vmDo( 4 );
             }
+
             r = hmg_par_LRESULT( -1 );
             if( r )
             {
@@ -830,5 +806,6 @@ LRESULT CALLBACK OwnGetProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lParam )
             }
          }
    }
+
    return CallWindowProc( OldWndProc, hwnd, Msg, wParam, lParam );
 }

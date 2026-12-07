@@ -38,6 +38,7 @@ LRESULT CALLBACK WndProcBrw( HWND hWnd, UINT message, WPARAM wParam, LPARAM lPar
    if( pSymbol )
    {
 #ifndef __XHARBOUR__
+      // Do not touch the Harbour VM stack unless this thread can re-enter it.
       if( hb_vmRequestReenter() )
       {
 #endif
@@ -48,14 +49,15 @@ LRESULT CALLBACK WndProcBrw( HWND hWnd, UINT message, WPARAM wParam, LPARAM lPar
          hb_vmPushNumInt( wParam );
          hb_vmPushNumInt( lParam );
          hb_vmDo( 4 );
-      }
 
-      r = hmg_par_LRESULT( -1 );
+         r = hmg_par_LRESULT( -1 );
 
 #ifndef __XHARBOUR__
-      hb_vmRequestRestore();
-   }
+         // Restore only after reading the callback's return value.
+         hb_vmRequestRestore();
+      }
 #endif
+   }
    if( r != 0 )
    {
       return r;
@@ -286,6 +288,307 @@ void DrawMasked( HDC hDC, HBITMAP hbm, int wRow, int wCol )
    DeleteDC( hDcBmp );
 }
 
+extern HINSTANCE GetResources( void );
+extern HBITMAP HMG_LoadPngPicture( const char *, int, int, HWND, int, long, BOOL );
+WINGDIAPI BOOL WINAPI GdiFlush( void );
+extern BOOL HMG_DrawPngBitmap( HDC, HBITMAP, int, int, int, int, BOOL );
+extern void RegisterResource( HANDLE, LPCSTR );
+
+static HBITMAP CreateAlphaBitmap( int width, int height, DWORD ** pixels )
+{
+   BITMAPINFO info;
+
+   ZeroMemory( &info, sizeof( info ) );
+   info.bmiHeader.biSize = sizeof( BITMAPINFOHEADER );
+   info.bmiHeader.biWidth = width;
+   info.bmiHeader.biHeight = -height;
+   info.bmiHeader.biPlanes = 1;
+   info.bmiHeader.biBitCount = 32;
+   info.bmiHeader.biCompression = BI_RGB;
+   return CreateDIBSection( NULL, &info, DIB_RGB_COLORS, ( void ** ) pixels, NULL, 0 );
+}
+
+static HBITMAP IconToAlphaBitmap( HICON icon, int size )
+{
+   HDC     dc;
+   HBITMAP dark, light, old;
+   DWORD   * darkPixels, * lightPixels;
+   size_t  i, count;
+   BOOL    drawn = FALSE;
+
+   dc = CreateCompatibleDC( NULL );
+   if( !dc )
+   {
+      return NULL;
+   }
+
+   dark = CreateAlphaBitmap( size, size, &darkPixels );
+   light = CreateAlphaBitmap( size, size, &lightPixels );
+   if( dark && light )
+   {
+      old = ( HBITMAP ) SelectObject( dc, dark );
+      if( old )
+      {
+         // On black the RGB is premultiplied; the difference on white gives
+         // the uncovered fraction for both alpha icons and classic AND masks.
+         drawn = PatBlt( dc, 0, 0, size, size, BLACKNESS ) &&
+                 DrawIconEx( dc, 0, 0, icon, size, size, 0, NULL, DI_NORMAL );
+         if( drawn && SelectObject( dc, light ) )
+         {
+            drawn = PatBlt( dc, 0, 0, size, size, WHITENESS ) &&
+                    DrawIconEx( dc, 0, 0, icon, size, size, 0, NULL, DI_NORMAL );
+         }
+         else
+         {
+            drawn = FALSE;
+         }
+         SelectObject( dc, old );
+      }
+   }
+
+   if( drawn )
+   {
+      GdiFlush();
+      count = ( size_t ) size * size;
+      for( i = 0; i < count; ++i )
+      {
+         int alpha = 255 - ( ( int ) ( lightPixels[ i ] & 0xFF ) -
+                             ( int ) ( darkPixels[ i ] & 0xFF ) );
+         darkPixels[ i ] = ( darkPixels[ i ] & 0x00FFFFFFUL ) |
+                           ( ( DWORD ) HB_MIN( 255, alpha ) << 24 );
+      }
+   }
+   else if( dark )
+   {
+      DeleteObject( dark );
+      dark = NULL;
+   }
+
+   if( light )
+   {
+      DeleteObject( light );
+   }
+   DeleteDC( dc );
+   return dark;
+}
+
+HB_FUNC( LOADPNGBITMAP )
+{
+   HBITMAP bitmap = HMG_LoadPngPicture( hb_parc( 1 ), hb_parnidef( 2, -1 ),
+                                       hb_parnidef( 3, -1 ), NULL, 0, -1, TRUE );
+
+   if( bitmap )
+   {
+      DIBSECTION dib;
+
+      // A few resources have a solid background baked into the image.
+      // Only remove a colour explicitly supplied by the caller.
+      if( HB_ISNUM( 4 ) && GetObject( bitmap, sizeof( dib ), &dib ) == sizeof( dib ) )
+      {
+         COLORREF key = ( COLORREF ) hb_parnl( 4 );
+         DWORD    opaqueKey = 0xFF000000UL | ( ( DWORD ) GetRValue( key ) << 16 ) |
+                              ( ( DWORD ) GetGValue( key ) << 8 ) | GetBValue( key );
+         DWORD    * pixels = ( DWORD * ) dib.dsBm.bmBits;
+         size_t   i, count = ( size_t ) dib.dsBm.bmWidth * dib.dsBm.bmHeight;
+
+         for( i = 0; i < count; ++i )
+         {
+            if( pixels[ i ] == opaqueKey )
+            {
+               pixels[ i ] = 0;
+            }
+         }
+      }
+      RegisterResource( bitmap, "BMP" );
+   }
+   hmg_ret_raw_HANDLE( bitmap );
+}
+
+HB_FUNC( LOADICONBITMAPSIZE )
+{
+   int     size = hb_parni( 2 );
+   HBITMAP bitmap = NULL;
+
+   if( size > 0 && hb_parclen( 1 ) )
+   {
+      HICON icon = ( HICON ) LoadImageA( GetResources(), hb_parc( 1 ), IMAGE_ICON,
+                                       size, size, LR_DEFAULTCOLOR );
+      if( icon )
+      {
+         bitmap = IconToAlphaBitmap( icon, size );
+         DestroyIcon( icon );
+      }
+   }
+   if( bitmap )
+   {
+      RegisterResource( bitmap, "BMP" );
+   }
+   hmg_ret_raw_HANDLE( bitmap );
+}
+
+// Alpha-aware raster operations are opt-in to preserve the historical TSBrowse
+// bitmap path unless the Harbour side explicitly enables this compatibility mode.
+static BOOL s_applyAlphaRaster = FALSE;
+
+HB_FUNC( TSSETALPHARASTER )
+{
+   s_applyAlphaRaster = hb_parl( 1 );
+}
+
+static DWORD ScaleRgbChannels( DWORD pixel, unsigned factor, unsigned divisor )
+{
+   DWORD rgb = 0;
+   unsigned shift;
+
+   for( shift = 0; shift < 24; shift += 8 )
+   {
+      unsigned channel = ( pixel >> shift ) & 0xFF;
+      channel = ( channel * factor + divisor / 2 ) / divisor;
+      rgb |= ( DWORD ) HB_MIN( channel, 255U ) << shift;
+   }
+   return rgb;
+}
+
+static BOOL DrawAlphaRaster( HDC dc, const BITMAP * bitmap, int row, int col,
+                             int width, int height, DWORD raster )
+{
+   HDC      sourceDC, resultDC;
+   HBITMAP  source, result, oldSource = NULL, oldResult = NULL;
+   DWORD    * sourcePixels, * resultPixels;
+   POINT    origin;
+   HBRUSH   brush;
+   int      x, y;
+   size_t   i, count;
+   BOOL     success = FALSE;
+
+   // Validate dimensions and the source DIB layout before calculating row offsets
+   // or allocating temporary 32-bit surfaces. This also prevents divide-by-zero
+   // in the nearest-neighbour source-pixel mapping below.
+   if( !dc || !bitmap || !bitmap->bmBits || bitmap->bmWidth <= 0 ||
+       bitmap->bmHeight <= 0 || bitmap->bmWidthBytes <= 0 ||
+       width <= 0 || height <= 0 )
+   {
+      return FALSE;
+   }
+
+   sourceDC = CreateCompatibleDC( dc );
+   resultDC = CreateCompatibleDC( dc );
+   source = CreateAlphaBitmap( width, height, &sourcePixels );
+   result = CreateAlphaBitmap( width, height, &resultPixels );
+   if( !sourceDC || !resultDC || !source || !result )
+   {
+      goto done;
+   }
+
+   // GDI raster operations work on RGB values, not premultiplied-alpha pixels.
+   // Unpremultiply each source pixel for the ROP pass, while retaining its
+   // original alpha in the high byte so that transparency can be restored later.
+   for( y = 0; y < height; ++y )
+   {
+      const BYTE * bits = ( const BYTE * ) bitmap->bmBits;
+      // Map each destination row to a source row (nearest-neighbour scaling).
+      const DWORD * line = ( const DWORD * ) ( bits +
+         ( size_t ) y * bitmap->bmHeight / height * bitmap->bmWidthBytes );
+      DWORD * target = sourcePixels + ( size_t ) y * width;
+
+      for( x = 0; x < width; ++x )
+      {
+         DWORD pixel = line[ ( size_t ) x * bitmap->bmWidth / width ];
+         unsigned alpha = pixel >> 24;
+         target[ x ] = alpha ? ( pixel & 0xFF000000UL ) |
+                               ScaleRgbChannels( pixel, 255, alpha ) : 0;
+      }
+   }
+
+   oldSource = ( HBITMAP ) SelectObject( sourceDC, source );
+   oldResult = ( HBITMAP ) SelectObject( resultDC, result );
+   if( !oldSource || !oldResult ||
+       !BitBlt( resultDC, 0, 0, width, height, dc, col, row, SRCCOPY ) )
+   {
+      goto done;
+   }
+
+   brush = ( HBRUSH ) GetCurrentObject( dc, OBJ_BRUSH );
+   if( brush )
+   {
+      SelectObject( resultDC, brush );
+      if( GetBrushOrgEx( dc, &origin ) )
+      {
+         SetBrushOrgEx( resultDC, origin.x - col, origin.y - row, NULL );
+      }
+      SetTextColor( resultDC, GetTextColor( dc ) );
+      SetBkColor( resultDC, GetBkColor( dc ) );
+   }
+   if( !BitBlt( resultDC, 0, 0, width, height, sourceDC, 0, 0, raster ) )
+   {
+      goto done;
+   }
+   GdiFlush();
+
+   // The ROP result is opaque RGB. Premultiply it by the saved source alpha
+   // before handing the DIB to HMG_DrawPngBitmap; this preserves antialiased
+   // edges instead of turning every non-transparent source pixel fully opaque.
+   count = ( size_t ) width * height;
+   for( i = 0; i < count; ++i )
+   {
+      DWORD alpha = sourcePixels[ i ] >> 24;
+      resultPixels[ i ] = alpha ? ( alpha << 24 ) |
+                                    ScaleRgbChannels( resultPixels[ i ], alpha, 255 ) : 0;
+   }
+
+   SelectObject( resultDC, oldResult );
+   oldResult = NULL;
+   success = HMG_DrawPngBitmap( dc, result, col, row, width, height, FALSE );
+
+done:
+   if( oldResult )
+   {
+      SelectObject( resultDC, oldResult );
+   }
+   if( oldSource )
+   {
+      SelectObject( sourceDC, oldSource );
+   }
+   if( resultDC )
+   {
+      DeleteDC( resultDC );
+   }
+   if( sourceDC )
+   {
+      DeleteDC( sourceDC );
+   }
+   if( result )
+   {
+      DeleteObject( result );
+   }
+   if( source )
+   {
+      DeleteObject( source );
+   }
+   return success;
+}
+
+static BOOL DrawAlphaBitmap( HDC dc, HBITMAP bitmap, int row, int col, int width, int height,
+                             DWORD raster )
+{
+   DIBSECTION dib;
+
+   // PNG and ICO loaders return 32-bit DIB sections; the demo loads BMPs as DDBs.
+   if( GetObject( bitmap, sizeof( dib ), &dib ) != sizeof( dib ) ||
+       dib.dsBm.bmBitsPixel != 32 || !dib.dsBm.bmBits )
+   {
+      return FALSE;
+   }
+   width = width ? width : dib.dsBm.bmWidth;
+   height = height ? height : dib.dsBm.bmHeight;
+   if( s_applyAlphaRaster && raster && raster != SRCCOPY && width > 0 && height > 0 &&
+       DrawAlphaRaster( dc, &dib.dsBm, row, col, width, height, raster ) )
+   {
+      return TRUE;
+   }
+   return HMG_DrawPngBitmap( dc, bitmap, col, row, width, height, FALSE );
+}
+
 HB_FUNC( TSDRAWCELL )
 {
    HWND     hWnd = hmg_par_raw_HWND( 1 );
@@ -353,15 +656,28 @@ HB_FUNC( TSDRAWCELL )
 
    memset( &bm, 0, sizeof( BITMAP ) );
 
-   if( GetTextExtentPoint32( hDC, cData, nLen, &size ) )
-   {
-      iTxtW = size.cx;
-   }
-
+   // A caller may pass a NULL HDC; acquire one before making any GDI calls.
    if( !hDC )
    {
       bDestroyDC = TRUE;
       hDC = GetDC( hWnd );
+   }
+
+   if( !hDC )
+   {
+      // Release resources allocated before the DC acquisition attempt.
+      DeleteObject( hGrayPen );
+      DeleteObject( hWhitePen );
+      hb_retl( FALSE );
+#ifdef UNICODE
+      hb_xfree( ( TCHAR * ) cData );
+#endif
+      return;
+   }
+
+   if( GetTextExtentPoint32( hDC, cData, nLen, &size ) )
+   {
+      iTxtW = size.cx;
    }
 
    if( hFont )
@@ -462,7 +778,18 @@ HB_FUNC( TSDRAWCELL )
             nLeft = rct.left;
          }
 
-         if( b3DLook )
+         if( DrawAlphaBitmap( hDC, hBitMap, bAdjBmp && b3DLook ? nTop + 1 : nTop,
+                              bAdjBmp ? rct.left - ( b3DLook ? 1 : 2 ) : nLeft,
+                              bAdjBmp ? rct.right - rct.left + ( b3DLook ? 1 : 3 ) : 0,
+                              bAdjBmp ? rct.bottom - rct.top - 1 : 0,
+                              bSelec ? 0 : nBitmapMask ) )
+         {
+            if( bAdjBmp )
+            {
+               hBitMap = 0;
+            }
+         }
+         else if( b3DLook )
          {
             if( bAdjBmp )
             {
@@ -705,6 +1032,15 @@ HB_FUNC( TSBRWSCROLL )
    HDC   hDC = GetDC( hWnd );
    RECT  rct;
 
+   // A zero/negative cell height would make the alignment modulo invalid.
+   // Also stop if the window DC could not be acquired.
+   if( nHeightCell <= 0 || !hDC )
+   {
+      if( hDC )
+         ReleaseDC( hWnd, hDC );
+      return;
+   }
+
    if( hFont )
    {
       hOldFont = ( HFONT ) SelectObject( hDC, hFont );
@@ -712,9 +1048,10 @@ HB_FUNC( TSBRWSCROLL )
 
    GetClientRect( hWnd, &rct );
 
-   rct.top += ( nHeightHead + nHeightSuper - ( nHeightSuper ? 1 : 0 ) + nHeightSpecHd - ( nHeightSpecHd ? 1 : 0 ) ); // exclude heading from scrolling
-   rct.bottom -= nHeightFoot; // exclude footing from scrolling
-   rct.bottom -= ( ( rct.bottom - rct.top ) % nHeightCell );   // exclude unused portion at bottom
+   // Exclude the heading and super-header from the scrolling area.
+   rct.top += ( nHeightHead + nHeightSuper - ( nHeightSuper ? 1 : 0 ) + nHeightSpecHd - ( nHeightSpecHd ? 1 : 0 ) );
+   rct.bottom -= nHeightFoot; // Exclude the footing.
+   rct.bottom -= ( ( rct.bottom - rct.top ) % nHeightCell ); // Exclude the unused bottom portion.
    if( iRows > 0 )
    {
       rct.bottom -= nHeightCell;
@@ -776,6 +1113,13 @@ HB_FUNC( ROWFROMPIX )
 
    GetClientRect( hWnd, &rct );
 
+   // A non-positive cell height cannot be used to calculate a data-row index.
+   if( iCell <= 0 )
+   {
+      hb_retni( -1 );
+      return;
+   }
+
    if( iPixR <= ( rct.top + iHead + iSupH ) )
    {
       iRow = 0;
@@ -836,7 +1180,7 @@ HB_FUNC( SBGETHEIGHT )  // ( hWnd, hFont, nTotal )
    }
 }
 
-HB_FUNC( COUNTROWS )    // ( hWnd, nHeightCell, nHeightHead, nHeightFoot, nHeightSuper, nHeightSpec ) -> nRows
+HB_FUNC( COUNTROWS )   // ( hWnd, nHeightCell, nHeightHead, nHeightFoot, nHeightSuper, nHeightSpec ) -> nRows
 {
    HWND  hWnd = hmg_par_raw_HWND( 1 );
    int   iCell = hb_parni( 2 );
@@ -852,7 +1196,8 @@ HB_FUNC( COUNTROWS )    // ( hWnd, nHeightCell, nHeightHead, nHeightFoot, nHeigh
    GetClientRect( hWnd, &rct );
 
    iFree = rct.bottom - iSupH - iHead - iFoot - iSpcH;
-   iRows = iFree / iCell;
+   // Avoid division by zero; a zero/negative row height yields no rows.
+   iRows = iCell > 0 ? iFree / iCell : 0;
 
    hb_retni( iRows );
 }
@@ -997,110 +1342,53 @@ static void GoToPoint( HDC hDC, int ix, int iy )
 
 static void DegradColor( HDC hDC, RECT *rori, COLORREF cFrom, signed long cTo )
 {
-   int    clr1r, clr1g, clr1b, clr2r, clr2g, clr2b;
-   int    iEle, iRed, iGreen, iBlue;
-   BOOL    bDir, bHoriz = cTo < 0;
-   long    iTot = ( !bHoriz ? ( rori->bottom + 2 - rori->top ) : ( rori->right + 2 - rori->left ) );
-   RECT    rct;
-   HBRUSH  hOldBrush, hBrush;
+   BOOL     bHoriz = cTo < 0;
+   COLORREF cEnd = ( COLORREF ) ( bHoriz ? -cTo : cTo );
+   int      nCount = bHoriz ? rori->right - rori->left
+                            : rori->bottom - rori->top;
+   int      nLast = nCount - 1;
 
-   rct.top = rori->top;
-   rct.left = rori->left;
-   rct.bottom = rori->bottom;
-   rct.right = rori->right;
+   // extract start (r0,g0,b0) and end (r1,g1,b1)
+   int      r0 = GetRValue( cFrom ), g0 = GetGValue( cFrom ),
+            b0 = GetBValue( cFrom );
+   int      r1 = GetRValue( cEnd ), g1 = GetGValue( cEnd ),
+            b1 = GetBValue( cEnd );
+   int      i, r, g, b;
+   RECT     stripe;
+   HBRUSH   hBrush;
 
-   clr1r = GetRValue( cFrom );
-   clr1g = GetGValue( cFrom );
-   clr1b = GetBValue( cFrom );
+   if( nCount <= 0 )
+      return;
 
-   cTo = ( cTo < 0 ? -cTo : cTo );
-   clr2r = GetRValue( cTo );
-   clr2g = GetGValue( cTo );
-   clr2b = GetBValue( cTo );
-
-   iRed = clr2r - clr1r;
-   iGreen = clr2g - clr1g;
-   iBlue = clr2b - clr1b;
-
-   iRed = ( iRed / iTot );
-   iGreen = ( iGreen / iTot );
-   iBlue = ( iBlue / iTot );
-
-   iRed = ( iRed < 0 ? -iRed : iRed );
-   iGreen = ( iGreen < 0 ? -iGreen : iGreen );
-   iBlue = ( iBlue < 0 ? -iBlue : iBlue );
-
-   if( !bHoriz )
+   for( i = 0; i < nCount; ++i )
    {
-      rct.bottom = rct.top + 1;
-   }
-   else
-   {
-      rct.right = rct.left + 1;
-   }
+      /* MulDiv preserves the fractional part until this pixel.
+         For a one-pixel span, display the starting color. */
+      r = r0 + ( nLast ? MulDiv( r1 - r0, i, nLast ) : 0 );
+      g = g0 + ( nLast ? MulDiv( g1 - g0, i, nLast ) : 0 );
+      b = b0 + ( nLast ? MulDiv( b1 - b0, i, nLast ) : 0 );
 
-   hBrush = CreateSolidBrush( RGB( clr1r, clr1g, clr1b ) );
-   hOldBrush = ( HBRUSH ) SelectObject( hDC, hBrush );
-   FillRect( hDC, &rct, hBrush );
-
-   for( iEle = 1; iEle < iTot; iEle++ )
-   {
-      bDir = ( clr2r >= clr1r ? TRUE : FALSE );
-      if( bDir )
+      // build a 1-pixel-wide/high stripe and FillRect it
+      // (brush created & deleted each iteration)
+      stripe = *rori;
+      if( bHoriz )
       {
-         clr1r += iRed;
+         stripe.left  = rori->left + i;
+         stripe.right = stripe.left + 1;
       }
       else
       {
-         clr1r -= iRed;
+         stripe.top    = rori->top + i;
+         stripe.bottom = stripe.top + 1;
       }
 
-      clr1r = ( clr1r < 0 ? 0 : clr1r > 255 ? 255 : clr1r );
-
-      bDir = ( clr2g >= clr1g ? TRUE : FALSE );
-      if( bDir )
+      hBrush = CreateSolidBrush( RGB( r, g, b ) );
+      if( hBrush != NULL )
       {
-         clr1g += iGreen;
-      }
-      else
-      {
-         clr1g -= iGreen;
-      }
-
-      clr1g = ( clr1g < 0 ? 0 : clr1g > 255 ? 255 : clr1g );
-
-      bDir = ( clr2b >= clr1b ? TRUE : FALSE );
-      if( bDir )
-      {
-         clr1b += iBlue;
-      }
-      else
-      {
-         clr1b -= iBlue;
-      }
-
-      clr1b = ( clr1b < 0 ? 0 : clr1b > 255 ? 255 : clr1b );
-
-      SelectObject( hDC, hOldBrush );
-      DeleteObject( hBrush );
-      hBrush = CreateSolidBrush( RGB( clr1r, clr1g, clr1b ) );
-      SelectObject( hDC, hBrush );
-      FillRect( hDC, &rct, hBrush );
-
-      if( !bHoriz )
-      {
-         rct.top++;
-         rct.bottom++;
-      }
-      else
-      {
-         rct.left++;
-         rct.right++;
+         FillRect( hDC, &stripe, hBrush );
+         DeleteObject( hBrush );
       }
    }
-
-   SelectObject( hDC, hOldBrush );
-   DeleteObject( hBrush );
 }
 
 void cDrawCursor( HWND hWnd, RECT *rctc, long lCursor, COLORREF nClr )

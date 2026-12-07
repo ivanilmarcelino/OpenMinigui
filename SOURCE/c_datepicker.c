@@ -289,7 +289,7 @@ HB_FUNC( SETDATEPICK )
       sysTime.wDay = 1;
    }
 
-   hmg_ret_L( SendMessage( hmg_par_raw_HWND( 1 ), DTM_SETSYSTEMTIME, GDT_VALID, ( LPARAM ) &sysTime ) == GDT_VALID );
+   hmg_ret_L( SendMessage( hmg_par_raw_HWND( 1 ), DTM_SETSYSTEMTIME, GDT_VALID, ( LPARAM ) & sysTime ) == GDT_VALID );
 }
 
 // Set time
@@ -305,7 +305,7 @@ HB_FUNC( SETTIMEPICK )
    sysTime.wSecond = hmg_par_WORD( 4 );
    sysTime.wMilliseconds = 0;
 
-   hmg_ret_L( SendMessage( hmg_par_raw_HWND( 1 ), DTM_SETSYSTEMTIME, GDT_VALID, ( LPARAM ) &sysTime ) == GDT_VALID );
+   hmg_ret_L( SendMessage( hmg_par_raw_HWND( 1 ), DTM_SETSYSTEMTIME, GDT_VALID, ( LPARAM ) & sysTime ) == GDT_VALID );
 }
 
 // Set full datetime
@@ -317,14 +317,14 @@ HB_FUNC( DTP_SETDATETIME )
 
    FillSystemTime( &sysTime, &bTimeToZero );
 
-   hmg_ret_L( SendMessage( hwnd, DTM_SETSYSTEMTIME, GDT_VALID, ( LPARAM ) &sysTime ) == GDT_VALID );
+   hmg_ret_L( SendMessage( hwnd, DTM_SETSYSTEMTIME, GDT_VALID, ( LPARAM ) & sysTime ) == GDT_VALID );
 }
 
 // Get full datetime
 HB_FUNC( DTP_GETDATETIME )
 {
    SYSTEMTIME  st;
-   SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) &st );
+   SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) & st );
 
 #ifdef __XHARBOUR__
    hb_retdtl( hb_dateEncode( st.wYear, st.wMonth, st.wDay ), hb_timeStampEncode( st.wHour, st.wMinute, st.wSecond, st.wMilliseconds ) );
@@ -337,28 +337,28 @@ HB_FUNC( DTP_GETDATETIME )
 HB_FUNC( GETDATEPICKDATE )
 {
    SYSTEMTIME  st;
-   SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) &st );
+   SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) & st );
    hb_retd( st.wYear, st.wMonth, st.wDay );
 }
 
 HB_FUNC( GETDATEPICKYEAR )
 {
    SYSTEMTIME  st;
-   SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) &st );
+   SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) & st );
    hmg_ret_WORD( st.wYear );
 }
 
 HB_FUNC( GETDATEPICKMONTH )
 {
    SYSTEMTIME  st;
-   SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) &st );
+   SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) & st );
    hmg_ret_WORD( st.wMonth );
 }
 
 HB_FUNC( GETDATEPICKDAY )
 {
    SYSTEMTIME  st;
-   SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) &st );
+   SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) & st );
    hmg_ret_WORD( st.wDay );
 }
 
@@ -367,14 +367,14 @@ HB_FUNC( GETDATEPICKHOUR )
    SYSTEMTIME  st;
 
    // Check if system time is valid for the date picker control.
-   if( SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) &st ) == GDT_VALID )
+   if( SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) & st ) == GDT_VALID )
    {
       // Return the hour part (wHour) from SYSTEMTIME.
       hmg_ret_WORD( st.wHour );
    }
    else
    {
-      hb_retni( -1 );  // Return -1 if invalid.
+      hb_retni( -1 );   // Return -1 if invalid.
    }
 }
 
@@ -383,14 +383,14 @@ HB_FUNC( GETDATEPICKMINUTE )
    SYSTEMTIME  st;
 
    // Check if system time is valid for the date picker control.
-   if( SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) &st ) == GDT_VALID )
+   if( SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) & st ) == GDT_VALID )
    {
       // Return the minute part (wMinute) from SYSTEMTIME.
       hmg_ret_WORD( st.wMinute );
    }
    else
    {
-      hb_retni( -1 );  // Return -1 if invalid.
+      hb_retni( -1 );   // Return -1 if invalid.
    }
 }
 
@@ -399,14 +399,14 @@ HB_FUNC( GETDATEPICKSECOND )
    SYSTEMTIME  st;
 
    // Check if system time is valid for the date picker control.
-   if( SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) &st ) == GDT_VALID )
+   if( SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) & st ) == GDT_VALID )
    {
       // Return the second part (wSecond) from SYSTEMTIME.
       hmg_ret_WORD( st.wSecond );
    }
    else
    {
-      hb_retni( -1 );  // Return -1 if invalid.
+      hb_retni( -1 );   // Return -1 if invalid.
    }
 }
 
@@ -470,5 +470,5 @@ HB_FUNC( SETDATEPICKERDATEFORMAT )
 HB_FUNC( DTP_ISCHECKED )
 {
    SYSTEMTIME  st;
-   hmg_ret_L( SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) &st ) == GDT_VALID );
+   hmg_ret_L( SendMessage( hmg_par_raw_HWND( 1 ), DTM_GETSYSTEMTIME, 0, ( LPARAM ) & st ) == GDT_VALID );
 }

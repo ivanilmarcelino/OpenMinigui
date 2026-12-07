@@ -48,48 +48,37 @@
    Parts of this code are contributed and used here under permission of the
    author: Copyright 2016 (C) P.Chornyj <myorg63@mail.ru>
 */
-
-// Define CINTERFACE if it is not already defined; this flag controls interface definitions in C code
 #ifndef CINTERFACE
 #define CINTERFACE
 #endif
-
-// Include custom MiniGUI definitions and standard control headers
 #include <mgdefs.h>
 #include <commctrl.h>
 
-// Compatibility for older Borland compilers with a custom class name for static controls
 #if ( defined( __BORLANDC__ ) && __BORLANDC__ < 1410 )
 #define WC_STATIC "Static"
 #endif
-
-// Suppress non-standard extension warnings in Microsoft Visual Studio for certain structs/unions
 #if defined( _MSC_VER )
 #pragma warning( push )
 #pragma warning( disable : 4201 )
 #endif
-#include <olectl.h>     // Include OLE control definitions
+#include <olectl.h>                 // Include OLE control definitions
 #if defined( _MSC_VER )
-#pragma warning( pop )  // Restore warning settings after including OLE definitions
+#pragma warning( pop )              // Restore warning settings after including OLE definitions
 #endif
-
-// Include headers based on compiler flags and additional library headers
 #ifdef __XCC__
 #include "ocidl.h"
 #endif
 #include "hbgdiplus.h"
 #include "hbapiitm.h"
+#include "hbapistr.h"
 #include "hbvm.h"
 
-// Macro for displaying error messages in a MessageBox with an error icon
 #define HB_GPLUS_MSG_ERROR( text ) \
    do \
    { \
       MessageBox( NULL, TEXT( text ), TEXT( "GPlus error" ), MB_OK | MB_ICONERROR ); \
    } \
    while( 0 )
-
-// Conversion macros for units from HIMETRIC to pixels and vice versa based on pixels-per-inch (PPI)
 #define LOGHIMETRIC_TO_PIXEL( hm, ppli )  MulDiv( ( hm ), ( ppli ), 2540 )
 #define PIXEL_TO_LOGHIMETRIC( px, ppli )  MulDiv( ( px ), 2540, ( ppli ) )
    // Function declarations for resource handling, image loading, and conversions
@@ -113,21 +102,422 @@ HB_EXPORT HBITMAP    HMG_LoadPicture
                      );
 HB_EXPORT HBITMAP    HMG_OleLoadPicturePath( const char *pszURLorPath );
 
-// Function to convert ANSI strings to wide-character (Unicode) strings
 #ifdef UNICODE
 LPWSTR               AnsiToWide( LPCSTR );
 #endif
-
-// Function to retrieve MiniGUI resources
 HINSTANCE            GetResources( void );
 
-// Resource management function to register handles of MiniGUI resources
 void                 RegisterResource( HANDLE hResource, LPCSTR szType );
 
-// Static variables for image subclassing
-static WNDPROC       s_Image_WNDPROC;
-static char          *MimeTypeOld;
-static int           s_nWidth, s_nHeight;
+/* PNGs stay premultiplied until composited. Never use a colour key for PNG. */
+typedef GpStatus ( WINAPI *PNG_SCAN ) ( INT, INT, INT, INT, BYTE *, GpBitmap ** );
+typedef GpStatus ( WINAPI *PNG_SIZE ) ( GpImage *, UINT * );
+typedef GpStatus ( WINAPI *PNG_CONTEXT ) ( GpImage *, GpGraphics ** );
+typedef GpStatus ( WINAPI *PNG_MODE ) ( GpGraphics *, INT );
+typedef GpStatus ( WINAPI *PNG_DRAW ) ( GpGraphics *, GpImage *, INT, INT, INT, INT );
+typedef GpStatus ( WINAPI *PNG_DELETE ) ( GpGraphics * );
+
+static HBITMAP PNG_NewDIB( int width, int height, void **bits )
+{
+   BITMAPINFO  bi;
+   ZeroMemory( &bi, sizeof( bi ) );
+   bi.bmiHeader.biSize = sizeof( BITMAPINFOHEADER );
+   bi.bmiHeader.biWidth = width;
+   bi.bmiHeader.biHeight = -height;
+   bi.bmiHeader.biPlanes = 1;
+   bi.bmiHeader.biBitCount = 32;
+   bi.bmiHeader.biCompression = BI_RGB;
+   return CreateDIBSection( NULL, &bi, DIB_RGB_COLORS, bits, NULL, 0 );
+}
+
+/* GDI+ resamples colour and alpha together, including when reducing images. */
+static BOOL PNG_Render( GpImage *source, HBITMAP dest, int x, int y, int w, int h )
+{
+   HMODULE     module = GetModuleHandle( TEXT( "gdiplus.dll" ) );
+   PNG_SCAN    scan;
+   PNG_CONTEXT context;
+   PNG_MODE    mode;
+   PNG_MODE    pixel;
+   PNG_DRAW    draw;
+   PNG_DELETE  dispose;
+   DIBSECTION  ds;
+   GpBitmap    *target = NULL;
+   GpGraphics  *graphics = NULL;
+   BOOL        ok = FALSE;
+
+   if( !module )
+   {
+      return FALSE;
+   }
+
+   scan = ( PNG_SCAN ) wapi_GetProcAddress( module, "GdipCreateBitmapFromScan0" );
+   context = ( PNG_CONTEXT ) wapi_GetProcAddress( module, "GdipGetImageGraphicsContext" );
+   mode = ( PNG_MODE ) wapi_GetProcAddress( module, "GdipSetInterpolationMode" );
+   pixel = ( PNG_MODE ) wapi_GetProcAddress( module, "GdipSetPixelOffsetMode" );
+   draw = ( PNG_DRAW ) wapi_GetProcAddress( module, "GdipDrawImageRectI" );
+   dispose = ( PNG_DELETE ) wapi_GetProcAddress( module, "GdipDeleteGraphics" );
+
+   if( !scan || !context || !mode || !pixel || !draw || !dispose || GetObject( dest, sizeof( ds ), &ds ) != sizeof( ds ) || !ds.dsBm.bmBits || ds.dsBm.bmBitsPixel != 32 )
+   {
+      return FALSE;
+   }
+
+   if( scan( ds.dsBm.bmWidth, ds.dsBm.bmHeight, ds.dsBm.bmWidthBytes, 0x000E200B /* PixelFormat32bppPARGB */, ds.dsBm.bmBits, &target ) == Ok )
+   {
+      if( context( target, &graphics ) == Ok )
+      {
+         mode( graphics, 7 /* HighQualityBicubic */ );
+         pixel( graphics, 4 /* Half */ );
+         ok = draw( graphics, source, x, y, w, h ) == Ok;
+         dispose( graphics );
+      }
+
+      fn_GdipDisposeImage( target );
+   }
+
+   return ok;
+}
+
+/* Convert Harbour VM strings to Windows paths without using the CRT locale. */
+static wchar_t *HMG_ImageNameToWide( const char *name )
+{
+#ifdef UNICODE
+   PHB_ITEM       item = hb_itemPutC( NULL, name );
+   void           *string = NULL;
+   const HB_WCHAR *wide = hb_itemGetStrU16( item, HB_CDP_ENDIAN_NATIVE, &string, NULL );
+   wchar_t        *result = wide ? ( wchar_t * ) hb_wstrdup( wide ) : NULL;
+   hb_strfree( string );
+   hb_itemRelease( item );
+   return result;
+#else
+   return hb_mbtowc( name );
+#endif
+}
+
+/* Exported for owner-drawn buttons. The returned DIB owns its pixel buffer. */
+HBITMAP HMG_LoadPngPicture( const char *name, int width, int height, HWND wnd, int stretch, long background, BOOL keepAlpha )
+{
+   IStream  *stream;
+   GpBitmap *image = NULL;
+   GpStatus status = GenericError;
+   HBITMAP  result = NULL;
+   UINT     sw = 0, sh = 0;
+   int      dw, dh, x = 0, y = 0;
+   void     *bits = NULL;
+   HMODULE  module = GetModuleHandle( TEXT( "gdiplus.dll" ) );
+   PNG_SIZE getWidth, getHeight;
+   if( !name || !module || !fn_GdipCreateBitmapFromStream || !fn_GdipDisposeImage )
+   {
+      return NULL;
+   }
+
+   getWidth = ( PNG_SIZE ) wapi_GetProcAddress( module, "GdipGetImageWidth" );
+   getHeight = ( PNG_SIZE ) wapi_GetProcAddress( module, "GdipGetImageHeight" );
+   if( !getWidth || !getHeight )
+   {
+      return NULL;
+   }
+
+   stream = HMG_CreateMemStreamFromResource( GetResources(), name, "PNG" );
+   if( stream )
+   {
+      status = fn_GdipCreateBitmapFromStream( stream, &image );
+   }
+   else
+   {
+      const char  *ext = strrchr( name, '.' );
+      if( ext && hb_stricmp( ext, ".png" ) == 0 && fn_GdipCreateBitmapFromFile )
+      {
+         wchar_t  *wide = HMG_ImageNameToWide( name );
+         if( wide )
+         {
+            status = fn_GdipCreateBitmapFromFile( wide, &image );
+            hb_xfree( wide );
+         }
+      }
+   }
+
+   if( status != Ok )
+   {
+      goto done;
+   }
+
+   if( getWidth( image, &sw ) != Ok || getHeight( image, &sh ) != Ok || !sw || !sh )
+   {
+      goto done;
+   }
+
+   if( width <= 0 )
+   {
+      width = sw;
+   }
+
+   if( height <= 0 )
+   {
+      height = sh;
+   }
+
+   dw = width;
+   dh = height;
+   if( !stretch )
+   {
+      if( ( double ) sw * height <= ( double ) sh * width )
+      {
+         dw = MulDiv( sw, height, sh );
+      }
+      else
+      {
+         dh = MulDiv( sh, width, sw );
+      }
+
+      x = ( width - dw ) / 2;
+      y = ( height - dh ) / 2;
+   }
+
+   result = PNG_NewDIB( width, height, &bits );
+   if( result )
+   {
+      DWORD    color = 0;
+      DWORD    *p = ( DWORD * ) bits;
+      size_t   n = ( size_t ) width * height;
+      if( !keepAlpha )
+      {
+         COLORREF bg = background == -1 ? GetSysColor( COLOR_BTNFACE ) : ( COLORREF ) background;
+         if( background == -1 && IsWindow( wnd ) )
+         {
+            HDC      dc = GetDC( wnd );
+            HBRUSH   brush = ( HBRUSH ) SendMessage( GetParent( wnd ), WM_CTLCOLORSTATIC, ( WPARAM ) dc, ( LPARAM ) wnd );
+            LOGBRUSH lb;
+            if( brush && GetObject( brush, sizeof( lb ), &lb ) && lb.lbStyle == BS_SOLID )
+            {
+               bg = lb.lbColor;
+            }
+
+            ReleaseDC( wnd, dc );
+         }
+
+         color = 0xFF000000 | ( GetRValue( bg ) << 16 ) | ( GetGValue( bg ) << 8 ) | GetBValue( bg );
+      }
+
+      while( n-- )
+      {
+         *p++ = color;
+      }
+
+      if( !PNG_Render( image, result, x, y, dw, dh ) )
+      {
+         DeleteObject( result );
+         result = NULL;
+      }
+   }
+
+done:
+   if( image )
+   {
+      fn_GdipDisposeImage( image );
+   }
+
+   /* GDI+ requires the stream to live as long as the decoded image. */
+   if( stream )
+   {
+      stream->lpVtbl->Release( stream );
+   }
+
+   return result;
+}
+
+BOOL HMG_DrawPngBitmap( HDC dc, HBITMAP bitmap, int x, int y, int w, int h, BOOL disabled )
+{
+   DIBSECTION     ds;
+   HMODULE        module = GetModuleHandle( TEXT( "gdiplus.dll" ) );
+   PNG_SCAN       scan;
+   GpBitmap       *image = NULL;
+   HBITMAP        scaled, old;
+   HDC            mem;
+   void           *bits;
+   BOOL           ok;
+   BLENDFUNCTION  blend = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+
+   if( !dc || !bitmap || !module || w <= 0 || h <= 0 )
+   {
+      return FALSE;
+   }
+
+   if( GetObject( bitmap, sizeof( ds ), &ds ) != sizeof( ds ) || ds.dsBm.bmBitsPixel != 32 || !ds.dsBm.bmBits )
+   {
+      return FALSE;
+   }
+
+   /* Fast path: source already matches destination size — AlphaBlend only. */
+   if( ds.dsBm.bmWidth == w && ds.dsBm.bmHeight == h )
+   {
+      mem = CreateCompatibleDC( dc );
+      if( !mem )
+      {
+         return FALSE;
+      }
+
+      old = ( HBITMAP ) SelectObject( mem, bitmap );
+      blend.SourceConstantAlpha = ( BYTE ) ( disabled ? 128 : 255 );
+      ok = AlphaBlend( dc, x, y, w, h, mem, 0, 0, w, h, blend );
+      SelectObject( mem, old );
+      DeleteDC( mem );
+      return ok;
+   }
+
+   scan = ( PNG_SCAN ) wapi_GetProcAddress( module, "GdipCreateBitmapFromScan0" );
+   if( !scan )
+   {
+      return FALSE;
+   }
+
+   if( scan( ds.dsBm.bmWidth, ds.dsBm.bmHeight, ds.dsBm.bmWidthBytes, 0x000E200B /* PixelFormat32bppPARGB */, ds.dsBm.bmBits, &image ) != Ok )
+   {
+      return FALSE;
+   }
+
+   scaled = PNG_NewDIB( w, h, &bits );
+   if( !scaled )
+   {
+      fn_GdipDisposeImage( image );
+      return FALSE;
+   }
+
+   ZeroMemory( bits, ( size_t ) w * h * 4 );
+   ok = PNG_Render( image, scaled, 0, 0, w, h );
+   fn_GdipDisposeImage( image );
+   if( ok )
+   {
+      mem = CreateCompatibleDC( dc );
+      if( mem )
+      {
+         old = ( HBITMAP ) SelectObject( mem, scaled );
+         blend.SourceConstantAlpha = ( BYTE ) ( disabled ? 128 : 255 );
+         ok = AlphaBlend( dc, x, y, w, h, mem, 0, 0, w, h, blend );
+         SelectObject( mem, old );
+         DeleteDC( mem );
+      }
+      else
+      {
+         ok = FALSE;
+      }
+   }
+
+   DeleteObject( scaled );
+   return ok;
+}
+
+/* Composite the logo onto the actual pixels beneath its position in the header.
+   Return the replaced STATIC bitmap so Harbour can release both owners safely. */
+HB_FUNC( PNGCOMPOSEHEADER )
+{
+   HWND     logo = hmg_par_raw_HWND( 1 );
+   HWND     header = hmg_par_raw_HWND( 2 );
+   HBITMAP  background, foreground, composed, previous;
+   HBITMAP  oldSource, oldTarget;
+   HDC      screen, source, target;
+   RECT     bounds;
+   POINT    origin;
+   int      width, height;
+
+   hb_reta( 2 );
+   if( !IsWindow( logo ) || !IsWindow( header ) )
+   {
+      return;
+   }
+
+   background = ( HBITMAP ) SendMessage( header, STM_GETIMAGE, IMAGE_BITMAP, 0 );
+   if( !background )
+   {
+      return;
+   }
+
+   GetClientRect( logo, &bounds );
+   width = bounds.right;
+   height = bounds.bottom;
+   if( width <= 0 || height <= 0 )
+   {
+      return;
+   }
+
+   foreground = HMG_LoadPngPicture( hb_parc( 3 ), width, height, logo, 1, -1, TRUE );
+   if( !foreground )
+   {
+      return;
+   }
+
+   GetWindowRect( logo, &bounds );
+   origin.x = bounds.left;
+   origin.y = bounds.top;
+   MapWindowPoints( NULL, header, &origin, 1 );
+   screen = GetDC( logo );
+   source = CreateCompatibleDC( screen );
+   target = CreateCompatibleDC( screen );
+   composed = CreateCompatibleBitmap( screen, width, height );
+   if( source && target && composed )
+   {
+      BOOL  ok;
+      oldSource = ( HBITMAP ) SelectObject( source, background );
+      oldTarget = ( HBITMAP ) SelectObject( target, composed );
+      ok = BitBlt( target, 0, 0, width, height, source, origin.x, origin.y, SRCCOPY );
+      if( ok )
+      {
+         ok = HMG_DrawPngBitmap( target, foreground, 0, 0, width, height, FALSE );
+      }
+
+      SelectObject( source, oldSource );
+      SelectObject( target, oldTarget );
+      if( !ok )
+      {
+         DeleteObject( composed );
+         composed = NULL;
+      }
+   }
+   else if( composed )
+   {
+      DeleteObject( composed );
+      composed = NULL;
+   }
+
+   if( source )
+   {
+      DeleteDC( source );
+   }
+
+   if( target )
+   {
+      DeleteDC( target );
+   }
+
+   ReleaseDC( logo, screen );
+   DeleteObject( foreground );
+   if( !composed )
+   {
+      return;
+   }
+
+   previous = ( HBITMAP ) SendMessage( logo, STM_SETIMAGE, IMAGE_BITMAP, ( LPARAM ) composed );
+   RegisterResource( composed, "BMP" );
+   hmg_storvnl_HANDLE( composed, -1, 1 );
+   hmg_storvnl_HANDLE( previous, -1, 2 );
+   InvalidateRect( logo, NULL, FALSE );
+}
+
+/* ReleaseAllWindows may exit without sending WM_NCDESTROY to every child. */
+HB_FUNC( PNGSTOPHOVERTRACKING )
+{
+   HWND  window = hmg_par_raw_HWND( 1 );
+   if( IsWindow( window ) )
+   {
+      KillTimer( window, 0x504E4701 );
+      KillTimer( window, 0x504E4702 );
+      RemoveProp( window, TEXT( "MiniGUI_PngMouseTracking" ) );
+   }
+}
+
+static WNDPROC s_Image_WNDPROC;
+static char    *MimeTypeOld;
+static int     s_nWidth, s_nHeight;
 
 /*
  * HMG_CreateMemStreamFromResource
@@ -303,7 +693,11 @@ static HBITMAP HMG_GdipLoadBitmap( const char *res_name, const char *res_type )
       return hBitmap;                     // NULL
    }
 
-   res_nameW = hb_mbtowc( res_name );
+   res_nameW = HMG_ImageNameToWide( res_name );
+   if( !res_nameW )
+   {
+      return NULL;
+   }
 
    if( NULL != fn_GdipCreateBitmapFromResource )
    {
@@ -368,7 +762,26 @@ static HBITMAP HMG_GdipLoadBitmap( const char *res_name, const char *res_type )
  */
 LRESULT APIENTRY ImageSubClassFunc( HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam )
 {
-   static BOOL bMouseTracking = FALSE;    // Mouse tracking state
+   /* Mouse tracking belongs to each IMAGE, not to the shared window proc. */
+   const TCHAR *trackingProperty = TEXT( "MiniGUI_PngMouseTracking" );
+
+   /* Some STATIC/owner-draw combinations lose WM_MOUSELEAVE during repaint.
+      Verify the real cursor position until this IMAGE has received its leave. */
+   if( Msg == WM_TIMER && wParam == 0x504E4701 )
+   {
+      POINT pt;
+      HWND  underMouse;
+      if( GetCursorPos( &pt ) )
+      {
+         underMouse = WindowFromPoint( pt );
+         if( underMouse != hWnd && !IsChild( hWnd, underMouse ) )
+         {
+            SendMessage( hWnd, WM_MOUSELEAVE, 0, 0 );
+         }
+      }
+
+      return 0;
+   }
 
    // Track mouse movement and leave events
    if( Msg == WM_MOUSEMOVE || Msg == WM_MOUSELEAVE )
@@ -379,7 +792,7 @@ LRESULT APIENTRY ImageSubClassFunc( HWND hWnd, UINT Msg, WPARAM wParam, LPARAM l
       // Handle mouse movement by starting tracking if not active
       if( Msg == WM_MOUSEMOVE )
       {
-         if( bMouseTracking == FALSE )
+         if( !GetProp( hWnd, trackingProperty ) )
          {
             TRACKMOUSEEVENT   tme;
 
@@ -388,12 +801,15 @@ LRESULT APIENTRY ImageSubClassFunc( HWND hWnd, UINT Msg, WPARAM wParam, LPARAM l
             tme.dwFlags = TME_LEAVE;
             tme.hwndTrack = hWnd;
             tme.dwHoverTime = HOVER_DEFAULT;
-            bMouseTracking = _TrackMouseEvent( &tme );
+            TrackMouseEvent( &tme );
+            SetProp( hWnd, trackingProperty, ( HANDLE ) ( INT_PTR ) 1 );
+            SetTimer( hWnd, 0x504E4701, 50, NULL );
          }
       }
       else
       {
-         bMouseTracking = FALSE;          // Stop tracking on mouse leave
+         KillTimer( hWnd, 0x504E4701 );
+         RemoveProp( hWnd, trackingProperty );
       }
 
       // Retrieve and execute custom "OLABELEVENTS" function (if defined) for event handling
@@ -416,10 +832,15 @@ LRESULT APIENTRY ImageSubClassFunc( HWND hWnd, UINT Msg, WPARAM wParam, LPARAM l
       }
 
       // Call the original window procedure if necessary
-      return( r != 0 ) ? r : CallWindowProc( s_Image_WNDPROC, hWnd, 0, 0, 0 );
+      return( r != 0 ) ? r : CallWindowProc( s_Image_WNDPROC, hWnd, Msg, wParam, lParam );
    }
 
-   bMouseTracking = FALSE;
+   if( Msg == WM_NCDESTROY )
+   {
+      KillTimer( hWnd, 0x504E4701 );
+      RemoveProp( hWnd, trackingProperty );
+   }
+
    return CallWindowProc( s_Image_WNDPROC, hWnd, Msg, wParam, lParam );
 }
 
@@ -469,7 +890,6 @@ HB_FUNC( INITIMAGE )
       s_Image_WNDPROC = SubclassWindow1( hWnd, ImageSubClassFunc );
    }
 
-   // Return the created window handle
    hmg_ret_raw_HWND( hWnd );
 }
 
@@ -515,7 +935,7 @@ HB_FUNC( C_SETPICTURE )
             hb_parni( 6 ), // Transparency option
             hb_parnl( 7 ), // Background color for transparency
             hb_parni( 8 ), // Adjustment factor for image display
-            hb_parldef( 9, HB_FALSE ),       // Alpha channel option for transparency
+            hb_parldef( 9, HB_TRUE ),        // Alpha channel option for transparency
             hb_parnidef( 10, 255 )           // Alpha constant for transparency level
          );
 
@@ -563,11 +983,8 @@ HB_FUNC( C_SETPICTURE )
  */
 HB_FUNC( LOADIMAGE )
 {
-   // Get the handle of the specified window or the active window if not provided
    HWND     hWnd = HB_ISNIL( 2 ) ? GetActiveWindow() : hmg_par_raw_HWND( 2 );
    HBITMAP  hBitmap = NULL;                  // Handle for the bitmap to load
-
-   // Check if there is a valid path (first parameter) for the image
    if( hb_parclen( 1 ) > 0 )
    {
       // Load the picture with given parameters
@@ -592,7 +1009,6 @@ HB_FUNC( LOADIMAGE )
       }
    }
 
-   // Return the bitmap handle
    hmg_ret_raw_HANDLE( hBitmap );
 }
 
@@ -615,16 +1031,17 @@ HB_FUNC( C_GETRESPICTURE )
 {
    HBITMAP  hBitmap;
 
-   // Load the image from the specified resource
-   hBitmap = HMG_LoadImage( hb_parc( 1 ), hb_parc( 2 ) );
+   hBitmap = HMG_LoadPngPicture( hb_parc( 1 ), -1, -1, NULL, 1, -1, TRUE );
+   if( !hBitmap )
+   {
+      hBitmap = HMG_LoadImage( hb_parc( 1 ), hb_parc( 2 ) );
+   }
 
-   // If successful, register the bitmap as a resource
    if( hBitmap != NULL )
    {
       RegisterResource( hBitmap, "BMP" );
    }
 
-   // Return the bitmap handle
    hmg_ret_raw_HANDLE( hBitmap );
 }
 
@@ -652,37 +1069,31 @@ HB_EXPORT HBITMAP HMG_LoadImage( const char *pszImageName, const char *pszTypeOf
    // Find PNG Image in resources
    hBitmap = HMG_GdipLoadBitmap( pszImageName, "PNG" );
 
-   // If fail: find JPG Image in resources
    if( hBitmap == NULL )
    {
       hBitmap = HMG_GdipLoadBitmap( pszImageName, "JPG" );
    }
 
-   // If fail: find GIF Image in resources
    if( hBitmap == NULL )
    {
       hBitmap = HMG_GdipLoadBitmap( pszImageName, "GIF" );
    }
 
-   // If fail: find ICON Image in resources
    if( hBitmap == NULL )
    {
       hBitmap = HMG_GdipLoadBitmap( pszImageName, "ICO" );
    }
 
-   // If fail: find TIF Image in resources
    if( hBitmap == NULL )
    {
       hBitmap = HMG_GdipLoadBitmap( pszImageName, "TIF" );
    }
 
-   // If fail: find WMF Image in resources
    if( hBitmap == NULL )
    {
       hBitmap = HMG_GdipLoadBitmap( pszImageName, "WMF" );
    }
 
-   // If fail: PNG, JPG, GIF, WMF and TIF Image on a disk
    if( hBitmap == NULL )
    {
       hBitmap = HMG_GdipLoadBitmap( pszImageName, NULL );
@@ -728,7 +1139,7 @@ HB_EXPORT HBITMAP HMG_LoadPicture
    int         iAlphaConstant
 )
 {
-   UINT     fuLoad = ( Transparent == 0 ) ? LR_CREATEDIBSECTION | LR_LOADMAP3DCOLORS : LR_CREATEDIBSECTION | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT;
+   UINT     fuLoad = !Transparent ? LR_CREATEDIBSECTION | LR_LOADMAP3DCOLORS : LR_CREATEDIBSECTION | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT;
    HBITMAP  old_hBitmap, new_hBitmap, hBitmap_old, hBitmap_new = NULL;
    RECT     rect, rect2;
    BITMAP   bm;
@@ -741,6 +1152,15 @@ HB_EXPORT HBITMAP HMG_LoadPicture
       return NULL;
    }
 
+   if( !ScaleStretch )
+   {
+      hBitmap_new = HMG_LoadPngPicture( pszName, width, height, hWnd, ScaleStretch, BackgroundColor, bAlphaFormat );
+      if( hBitmap_new )
+      {
+         return hBitmap_new;
+      }
+   }
+
    if( bAlphaFormat == HB_FALSE )      // Firstly find BMP image in resources (.EXE file)
    {
 #ifndef UNICODE
@@ -750,7 +1170,6 @@ HB_EXPORT HBITMAP HMG_LoadPicture
 #endif
       hBitmap_new = ( HBITMAP ) LoadImage( GetResources(), lpImageName, IMAGE_BITMAP, 0, 0, fuLoad );
 
-      // If fail: find BMP in disk
       if( hBitmap_new == NULL )
       {
          hBitmap_new = ( HBITMAP ) LoadImage( NULL, lpImageName, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | fuLoad );
@@ -767,13 +1186,11 @@ HB_EXPORT HBITMAP HMG_LoadPicture
       hBitmap_new = HMG_OleLoadPicturePath( pszName );
    }
 
-   // If fail: find JPG, GIF, WMF, TIF and PNG images using GDI+
    if( hBitmap_new == NULL )
    {
       hBitmap_new = HMG_LoadImage( pszName, NULL );
    }
 
-   // If fail: return
    if( hBitmap_new == NULL )
    {
       return NULL;
@@ -876,7 +1293,6 @@ HB_EXPORT HBITMAP HMG_LoadPicture
       StretchBlt( memDC2, rect.left, rect.top, rect.right, rect.bottom, memDC1, 0, 0, bmWidth, bmHeight, SRCCOPY );
    }
 
-   // clean up
    SelectObject( memDC2, old_hBitmap );
    SelectObject( memDC1, hBitmap_old );
    DeleteDC( memDC1 );
@@ -1055,7 +1471,6 @@ HB_FUNC( GPLUSGETENCODERSMIMETYPE )
    hb_xfree( pImageCodecInfo );
    hb_itemRelease( pItem );
 
-   // return a result array
    hb_itemReturnRelease( pResult );
 }
 
@@ -1155,14 +1570,12 @@ static BOOL GetEnCodecClsid( const char *MimeType, CLSID *Clsid )
  * Purpose:
  *   This function saves an HBITMAP to a file.
  */
-BOOL SaveHBitmapToFile( void *HBitmap, const char *FileName, unsigned int Width, unsigned int Height, const char *MimeType, ULONG JpgQuality )
+static BOOL SaveHBitmapToFileWide( void *HBitmap, LPCWSTR FileName, unsigned int Width, unsigned int Height, const char *MimeType, ULONG JpgQuality )
 {
    GpBitmap          *GBitmap;
    GpBitmap          *GBitmapThumbnail;
-   LPWSTR            WFileName;
    static CLSID      Clsid;
    EncoderParameters EncoderParameters;
-   int               iLen;
 
    if( ( HBitmap == NULL ) || ( FileName == NULL ) || ( MimeType == NULL ) || ( g_GpModule == NULL ) )
    {
@@ -1237,17 +1650,6 @@ BOOL SaveHBitmapToFile( void *HBitmap, const char *FileName, unsigned int Width,
       return FALSE;
    }
 
-   iLen = MultiByteToWideChar( CP_ACP, 0, FileName, -1, NULL, 0 );
-   WFileName = LocalAlloc( LPTR, iLen * sizeof( WCHAR ) );
-
-   if( WFileName == NULL )
-   {
-      HB_GPLUS_MSG_ERROR( "WFile LocalAlloc Error" );
-      return FALSE;
-   }
-
-   MultiByteToWideChar( CP_ACP, 0, FileName, -1, WFileName, iLen );
-
    if( ( Width > 0 ) && ( Height > 0 ) )
    {
       GBitmapThumbnail = NULL;
@@ -1255,7 +1657,6 @@ BOOL SaveHBitmapToFile( void *HBitmap, const char *FileName, unsigned int Width,
       if( Ok != fn_GdipGetImageThumbnail( GBitmap, Width, Height, &GBitmapThumbnail, NULL, NULL ) )
       {
          fn_GdipDisposeImage( GBitmap );
-         LocalFree( WFileName );
          HB_GPLUS_MSG_ERROR( "Thumbnail Operation Error" );
          return FALSE;
       }
@@ -1264,17 +1665,44 @@ BOOL SaveHBitmapToFile( void *HBitmap, const char *FileName, unsigned int Width,
       GBitmap = GBitmapThumbnail;
    }
 
-   if( Ok != fn_GdipSaveImageToFile( GBitmap, WFileName, &Clsid, &EncoderParameters ) )
+   if( Ok != fn_GdipSaveImageToFile( GBitmap, FileName, &Clsid, &EncoderParameters ) )
    {
       fn_GdipDisposeImage( GBitmap );
-      LocalFree( WFileName );
       HB_GPLUS_MSG_ERROR( "Save Operation Error" );
       return FALSE;
    }
 
    fn_GdipDisposeImage( GBitmap );
-   LocalFree( WFileName );
    return TRUE;
+}
+
+/* Keep the existing C entry point and its ANSI filename contract. */
+BOOL SaveHBitmapToFile( void *HBitmap, const char *FileName, unsigned int Width, unsigned int Height, const char *MimeType, ULONG JpgQuality )
+{
+   int      iLen;
+   LPWSTR   pWide;
+   BOOL     bResult;
+
+   if( !FileName )
+   {
+      return SaveHBitmapToFileWide( HBitmap, NULL, Width, Height, MimeType, JpgQuality );
+   }
+
+   iLen = MultiByteToWideChar( CP_ACP, 0, FileName, -1, NULL, 0 );
+   if( iLen <= 0 || ( pWide = ( LPWSTR ) LocalAlloc( LPTR, iLen * sizeof( WCHAR ) ) ) == NULL )
+   {
+      return FALSE;
+   }
+
+   if( !MultiByteToWideChar( CP_ACP, 0, FileName, -1, pWide, iLen ) )
+   {
+      LocalFree( pWide );
+      return FALSE;
+   }
+
+   bResult = SaveHBitmapToFileWide( HBitmap, pWide, Width, Height, MimeType, JpgQuality );
+   LocalFree( pWide );
+   return bResult;
 }
 
 /*
@@ -1299,7 +1727,14 @@ BOOL SaveHBitmapToFile( void *HBitmap, const char *FileName, unsigned int Width,
 HB_FUNC( C_SAVEHBITMAPTOFILE )
 {
    HBITMAP  hbmp = hmg_par_raw_HBITMAP( 1 );
+#ifdef UNICODE
+   void     *hFileName = NULL;
+   LPCWSTR  pFileName = ( LPCWSTR ) hb_parstr_u16( 2, HB_CDP_ENDIAN_NATIVE, &hFileName, NULL );
+   hb_retl( SaveHBitmapToFileWide( ( void * ) hbmp, pFileName, hmg_par_UINT( 3 ), hmg_par_UINT( 4 ), hb_parc( 5 ), ( ULONG ) hb_parnl( 6 ) ) );
+   hb_strfree( hFileName );
+#else
    hb_retl( SaveHBitmapToFile( ( void * ) hbmp, hb_parc( 2 ), hmg_par_UINT( 3 ), hmg_par_UINT( 4 ), hb_parc( 5 ), ( ULONG ) hb_parnl( 6 ) ) );
+#endif
 }
 
 /*
@@ -1545,7 +1980,6 @@ static UINT WriteIconDirectoryEntry( HANDLE hFile, HICON hIcon, UINT nImageOffse
       nColorCount = 1 << ( bmpColor.bmBitsPixel * bmpColor.bmPlanes );
    }
 
-   // Create the ICONDIR structure
    iconDir.bWidth = ( BYTE ) bmpColor.bmWidth;
    iconDir.bHeight = ( BYTE ) bmpColor.bmHeight;
    iconDir.bColorCount = ( BYTE ) nColorCount;
@@ -1555,10 +1989,8 @@ static UINT WriteIconDirectoryEntry( HANDLE hFile, HICON hIcon, UINT nImageOffse
    iconDir.dwBytesInRes = sizeof( BITMAPINFOHEADER ) + nImageBytes;
    iconDir.dwImageOffset = nImageOffset;
 
-   // Write to disk
    WriteFile( hFile, ( LPVOID ) & iconDir, sizeof( iconDir ), ( LPDWORD ) & nWritten, NULL );
 
-   // Free resources
    DeleteObject( iconInfo.hbmColor );
    DeleteObject( iconInfo.hbmMask );
 
@@ -1600,14 +2032,9 @@ static UINT WriteIconData( HANDLE hFile, HBITMAP hBitmap )
    for( i = bmp.bmHeight - 1; i >= 0; i-- )
    {
       // Write the bitmap scanline
-      WriteFile
-      (
-         hFile,
-         pIconData + ( i * bmp.bmWidthBytes ),  // calculate offset to the line
-         bmp.bmWidthBytes, // 1 line of BYTES
-         ( LPDWORD ) & nWritten,
-         NULL
-      );
+      WriteFile( hFile, pIconData + ( i * bmp.bmWidthBytes ), // calculate offset to the line
+      bmp.bmWidthBytes, // 1 line of BYTES
+      ( LPDWORD ) & nWritten, NULL );
 
       // extend to a 32bit boundary (in the file) if necessary
       if( bmp.bmWidthBytes & 3 )
@@ -1746,7 +2173,6 @@ HB_FUNC( C_SAVEHICONTOFILE )
 
       hmg_ret_L( SaveIconToFile( ( TCHAR * ) szIconFile, hIcon, hb_parnidef( 3, nLen ) ) );
 
-      // clean up
       for( i = 0; i < nLen; i++ )
       {
          DestroyIcon( hIcon[i] );
@@ -1913,16 +2339,7 @@ HIMAGELIST HMG_ImageListLoadFirst( const char *FileName, int cGrow, int Transpar
    }
    else
    {
-      hImageList = ImageList_LoadImage
-         (
-            GetResources(),
-            TempPathFileName,
-            Bmp.bmWidth,
-            cGrow,
-            CLR_NONE,
-            IMAGE_BITMAP,
-            LR_LOADFROMFILE | LR_CREATEDIBSECTION | LR_LOADMAP3DCOLORS
-         );
+      hImageList = ImageList_LoadImage( GetResources(), TempPathFileName, Bmp.bmWidth, cGrow, CLR_NONE, IMAGE_BITMAP, LR_LOADFROMFILE | LR_CREATEDIBSECTION | LR_LOADMAP3DCOLORS );
    }
 
    DeleteFile( TempPathFileName );

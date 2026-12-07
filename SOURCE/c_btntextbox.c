@@ -138,21 +138,7 @@ HB_FUNC( INITBTNTEXTBOX )
    }
 
    // Creates the child Frame control.
-   hedit = CreateWindowEx
-      (
-         WS_EX_CLIENTEDGE,
-         WC_EDIT,
-         TEXT( "" ),
-         iStyle,
-         hb_parni( 3 ),
-         hb_parni( 4 ),
-         hb_parni( 5 ),
-         hb_parni( 6 ),
-         ( HWND ) hwnd,
-         ( HMENU ) NULL,
-         GetInstance(),
-         NULL
-      );
+   hedit = CreateWindowEx( WS_EX_CLIENTEDGE, WC_EDIT, TEXT( "" ), iStyle, hb_parni( 3 ), hb_parni( 4 ), hb_parni( 5 ), hb_parni( 6 ), ( HWND ) hwnd, ( HMENU ) NULL, GetInstance(), NULL );
 
    SetProp( hedit, TEXT( "OldBtnTextProc" ), ( HANDLE ) ( LONG_PTR ) GetWindowLongPtr( hedit, GWLP_WNDPROC ) );
    SubclassWindow2( hedit, OwnBtnTextProc );
@@ -183,15 +169,7 @@ HB_FUNC( INITBTNTEXTBOX )
             himage = ( HWND ) LoadImage( GetResources(), lpImageName, IMAGE_BITMAP, BtnWidth - 4, hb_parni( 6 ) - 6, LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT );
             if( himage == NULL )
             {
-               himage = ( HWND ) LoadImage
-                  (
-                     NULL,
-                     lpImageName,
-                     IMAGE_BITMAP,
-                     BtnWidth - 4,
-                     hb_parni( 6 ) - 6,
-                     LR_LOADFROMFILE | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT
-                  );
+               himage = ( HWND ) LoadImage( NULL, lpImageName, IMAGE_BITMAP, BtnWidth - 4, hb_parni( 6 ) - 6, LR_LOADFROMFILE | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT );
             }
          }
       }
@@ -226,27 +204,11 @@ HB_FUNC( INITBTNTEXTBOX )
          if( bm.bmWidth > BtnWidth2 - 4 || bm.bmHeight > hb_parni( 6 ) - 5 )
          {
             DeleteObject( himage2 );
-            himage2 = ( HWND ) LoadImage
-               (
-                  GetResources(),
-                  lpImageName2,
-                  IMAGE_BITMAP,
-                  BtnWidth2 - 4,
-                  hb_parni( 6 ) - 6,
-                  LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT
-               );
+            himage2 = ( HWND ) LoadImage( GetResources(), lpImageName2, IMAGE_BITMAP, BtnWidth2 - 4, hb_parni( 6 ) - 6, LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT );
 
             if( himage2 == NULL )
             {
-               himage2 = ( HWND ) LoadImage
-                  (
-                     NULL,
-                     lpImageName2,
-                     IMAGE_BITMAP,
-                     BtnWidth2 - 4,
-                     hb_parni( 6 ) - 6,
-                     LR_LOADFROMFILE | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT
-                  );
+               himage2 = ( HWND ) LoadImage( NULL, lpImageName2, IMAGE_BITMAP, BtnWidth2 - 4, hb_parni( 6 ) - 6, LR_LOADFROMFILE | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT );
             }
          }
       }
@@ -276,37 +238,11 @@ HB_FUNC( INITBTNTEXTBOX )
       ibtnStyle2 = ibtnStyle2 | BS_BITMAP;
    }
 
-   hBtn1 = CreateWindow
-      (
-         WC_BUTTON,
-         TEXT( "..." ),
-         ibtnStyle1,
-         hb_parni( 5 ) - BtnWidth - 3,
-         -1,
-         BtnWidth,
-         hb_parni( 6 ) - 2,
-         ( HWND ) hedit,
-         ( HMENU ) TBB1,
-         GetInstance(),
-         NULL
-      );
+   hBtn1 = CreateWindow( WC_BUTTON, TEXT( "..." ), ibtnStyle1, hb_parni( 5 ) - BtnWidth - 3, -1, BtnWidth, hb_parni( 6 ) - 2, ( HWND ) hedit, ( HMENU ) TBB1, GetInstance(), NULL );
 
    if( fBtn2 )
    {
-      hBtn2 = CreateWindow
-         (
-            WC_BUTTON,
-            TEXT( "..." ),
-            ibtnStyle2,
-            hb_parni( 5 ) - BtnWidth - BtnWidth2 - 3,
-            -1,
-            BtnWidth,
-            hb_parni( 6 ) - 2,
-            ( HWND ) hedit,
-            ( HMENU ) TBB2,
-            GetInstance(),
-            NULL
-         );
+      hBtn2 = CreateWindow( WC_BUTTON, TEXT( "..." ), ibtnStyle2, hb_parni( 5 ) - BtnWidth - BtnWidth2 - 3, -1, BtnWidth, hb_parni( 6 ) - 2, ( HWND ) hedit, ( HMENU ) TBB2, GetInstance(), NULL );
    }
    else
    {
@@ -373,15 +309,7 @@ HB_FUNC( REDEFBTNTEXTBOX )
             himage = ( HWND ) LoadImage( GetResources(), lpImageName, IMAGE_BITMAP, BtnWidth - 4, height - 6, LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT );
             if( himage == NULL )
             {
-               himage = ( HWND ) LoadImage
-                  (
-                     NULL,
-                     lpImageName,
-                     IMAGE_BITMAP,
-                     BtnWidth - 4,
-                     height - 6,
-                     LR_LOADFROMFILE | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT
-                  );
+               himage = ( HWND ) LoadImage( NULL, lpImageName, IMAGE_BITMAP, BtnWidth - 4, height - 6, LR_LOADFROMFILE | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT );
             }
          }
       }
@@ -420,15 +348,7 @@ HB_FUNC( REDEFBTNTEXTBOX )
 
             if( himage2 == NULL )
             {
-               himage2 = ( HWND ) LoadImage
-                  (
-                     NULL,
-                     lpImageName2,
-                     IMAGE_BITMAP,
-                     BtnWidth2 - 4,
-                     height - 6,
-                     LR_LOADFROMFILE | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT
-                  );
+               himage2 = ( HWND ) LoadImage( NULL, lpImageName2, IMAGE_BITMAP, BtnWidth2 - 4, height - 6, LR_LOADFROMFILE | LR_LOADMAP3DCOLORS | LR_LOADTRANSPARENT );
             }
          }
       }
@@ -527,6 +447,23 @@ LRESULT CALLBACK OwnBtnTextProc( HWND hwnd, UINT Msg, WPARAM wParam, LPARAM lPar
       case WM_DESTROY:
          SubclassWindow2( hwnd, OldWndProc );
          RemoveProp( hwnd, TEXT( "oldbtntextproc" ) );
+         break;
+
+      case WM_CHAR:
+         /* simulate overwrite mode */
+         if( !( GetKeyState( VK_INSERT ) & 1 ) && wParam >= 32 && wParam != 127 && !( GetWindowLongPtr( hwnd, GWL_STYLE ) & ES_READONLY ) )
+         {
+            DWORD nStart = 0, nEnd = 0;
+
+            SendMessage( hwnd, EM_GETSEL, ( WPARAM ) & nStart, ( LPARAM ) & nEnd );
+
+            /* no selection and caret not at the end of the text: 
+                select the char under the caret, the typed char replaces it */
+            if( nStart == nEnd && nStart < ( DWORD ) GetWindowTextLength( hwnd ) )
+            {
+               SendMessage( hwnd, EM_SETSEL, ( WPARAM ) nStart, ( LPARAM ) ( nStart + 1 ) );
+            }
+         }
          break;
 
       case WM_CONTEXTMENU:

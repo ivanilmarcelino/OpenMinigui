@@ -48,11 +48,9 @@
    author:
    Copyright 2007-2017 (C) P.Chornyj <myorg63@mail.ru>
  ----------------------------------------------------------------------*/
-
 #if !defined( __WINNT__ )
 #define __WINNT__
 #endif
-
 #include <mgdefs.h>
 #include "hbapierr.h"
 #include "hbapiitm.h"
@@ -60,12 +58,10 @@
 #if !defined( __XHARBOUR__ )
 #include "hbwinuni.h"
 #endif
-
 #if defined( __XHARBOUR__ ) || ( __HARBOUR__ - 0 < 0x030200 )
 #define HB_STRNLEN   hb_strnlen
 #define HB_STRNDUP   hb_strndup
 #endif
-
 #define MAX_ITEM_TEXT   256
 
 #include "c_menu.h"
@@ -75,7 +71,6 @@
 LPWSTR         AnsiToWide( LPCSTR );
 LPSTR          WideToAnsi( LPWSTR );
 #endif
-
 HINSTANCE      GetResources( void );
 extern HBITMAP Icon2Bmp( HICON hIcon );
 extern BOOL    SetAcceleratorTable( HWND, HACCEL );
@@ -1231,12 +1226,7 @@ HB_FUNC( XGETMENUCAPTION )
       MenuItemInfo.cbSize = sizeof( MENUITEMINFO );
       MenuItemInfo.fMask = MIIM_DATA;
 
-      if
-      (
-         !GetMenuItemInfo( hmg_par_raw_HMENU( 1 ), hb_parni( 2 ), FALSE, &MenuItemInfo )
-      || ( lpMenuItem = ( MENUITEM * ) MenuItemInfo.dwItemData ) == NULL
-      || lpMenuItem->caption == NULL
-      )
+      if( !GetMenuItemInfo( hmg_par_raw_HMENU( 1 ), hb_parni( 2 ), FALSE, &MenuItemInfo ) || ( lpMenuItem = ( MENUITEM * ) MenuItemInfo.dwItemData ) == NULL || lpMenuItem->caption == NULL )
       {
          hb_retc( "" );
          return;
@@ -1269,12 +1259,7 @@ HB_FUNC( XSETMENUCAPTION )
       MenuItemInfo.cbSize = sizeof( MENUITEMINFO );
       MenuItemInfo.fMask = MIIM_DATA;
 
-      if
-      (
-         !GetMenuItemInfo( hmg_par_raw_HMENU( 1 ), hb_parni( 2 ), FALSE, &MenuItemInfo )
-      || ( lpMenuItem = ( MENUITEM * ) MenuItemInfo.dwItemData ) == NULL
-      || lpMenuItem->caption == NULL
-      )
+      if( !GetMenuItemInfo( hmg_par_raw_HMENU( 1 ), hb_parni( 2 ), FALSE, &MenuItemInfo ) || ( lpMenuItem = ( MENUITEM * ) MenuItemInfo.dwItemData ) == NULL || lpMenuItem->caption == NULL )
       {
 #ifdef UNICODE
          hb_xfree( lpNewItem );
@@ -1439,18 +1424,7 @@ HB_FUNC( _ONDRAWMENUITEM )
    // draw bitmap
    if( lpMenuItem->hBitmap && !fChecked )
    {
-      DrawGlyph
-      (
-         lpdis->hDC,
-         lpdis->rcItem.left + cx_delta - 2,
-         lpdis->rcItem.top + cy_delta,
-         bm_size,
-         bm_size,
-         lpMenuItem->hBitmap,
-         RGB( 125, 125, 125 ),
-         ( ( fGrayed ) ? TRUE : FALSE ),
-         TRUE
-      );
+      DrawGlyph( lpdis->hDC, lpdis->rcItem.left + cx_delta - 2, lpdis->rcItem.top + cy_delta, bm_size, bm_size, lpMenuItem->hBitmap, RGB( 125, 125, 125 ), ( ( fGrayed ) ? TRUE : FALSE ), TRUE );
 
       if( fSelected && ( lpMenuItem->uiItemType != 1 ) && ( eMenuCursorType == Short ) && bSelectedItemBorder3d )
       {
@@ -1651,14 +1625,7 @@ VOID DrawItemBk( HDC hDC, RECT r, BOOL Selected, BOOL Grayed, UINT itemType, BOO
       {
          if( EnabledGradient() && ( !IsColorEqual( clrMenuBar1, clrMenuBar2 ) || ( !IsColorEqual( clrBk1, clrBk2 ) && ( itemType != 1 ) ) ) )
          {
-            FillGradient
-            (
-               hDC,
-               &rect,
-               ( ( itemType == 1 ) ? TRUE : FALSE ),
-               ( ( itemType == 1 ) ? clrMenuBar1 : clrBk1 ),
-               ( ( itemType == 1 ) ? clrMenuBar2 : clrBk2 )
-            );
+            FillGradient( hDC, &rect, ( ( itemType == 1 ) ? TRUE : FALSE ), ( ( itemType == 1 ) ? clrMenuBar1 : clrBk1 ), ( ( itemType == 1 ) ? clrMenuBar2 : clrBk2 ) );
          }
          else
          {
@@ -1737,18 +1704,7 @@ VOID DrawCheck( HDC hdc, SIZE size, RECT rect, BOOL disabled, BOOL selected, HBI
 {
    if( hbitmap )
    {
-      DrawGlyph
-      (
-         hdc,
-         rect.left + cx_delta / 2,
-         rect.top + cy_delta / 2 + 2,
-         size.cx,
-         size.cy,
-         hbitmap,
-         RGB( 125, 125, 125 ),
-         ( ( disabled ) ? TRUE : FALSE ),
-         TRUE
-      );
+      DrawGlyph( hdc, rect.left + cx_delta / 2, rect.top + cy_delta / 2 + 2, size.cx, size.cy, hbitmap, RGB( 125, 125, 125 ), ( ( disabled ) ? TRUE : FALSE ), TRUE );
    }
    else
    {
@@ -1863,12 +1819,7 @@ VOID SetMenuBarColor( HMENU hMenu, COLORREF clrBk, BOOL fSubMenu )
 #endif
 static BOOL IsColorEqual( COLORREF clr1, COLORREF clr2 )
 {
-   return
-      (
-         ( GetRValue( clr1 ) == GetRValue( clr2 ) )
-      && ( GetGValue( clr1 ) == GetGValue( clr2 ) )
-      && ( GetBValue( clr1 ) == GetBValue( clr2 ) )
-      ) ? TRUE : FALSE;
+   return( ( GetRValue( clr1 ) == GetRValue( clr2 ) ) && ( GetGValue( clr1 ) == GetGValue( clr2 ) ) && ( GetBValue( clr1 ) == GetBValue( clr2 ) ) ) ? TRUE : FALSE;
 }
 
 HB_FUNC( GETMENUCOLORS )

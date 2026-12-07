@@ -89,7 +89,7 @@ HINSTANCE   GetInstance( void );
 HB_FUNC( INITSLIDER )
 {
    HWND                 hTrackBar;
-   DWORD                style = WS_CHILD | ( hb_parl( 10 ) ? TBS_NOTICKS : TBS_AUTOTICKS ); // Base style with or without ticks
+   DWORD                style = WS_CHILD | ( hb_parl( 10 ) ? TBS_NOTICKS : TBS_AUTOTICKS );  // Base style with or without ticks
    DWORD                selMin = 0, selMax = 0; // Default selection range values
 
    // Initialize common controls for the trackbar

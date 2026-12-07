@@ -48,7 +48,6 @@
    Parts of this code are contributed and used here under permission of his
    author: Copyright 2016 (C) P.Chornyj <myorg63@mail.ru>
 */
-
 #include <mgdefs.h>
 
 // Define rsize_t and declare swprintf_s for Watcom C compiler.

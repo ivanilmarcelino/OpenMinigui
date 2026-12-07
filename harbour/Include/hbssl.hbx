@@ -64,6 +64,7 @@ DYNAMIC BIO_set_nbio
 DYNAMIC BIO_set_retry_read
 DYNAMIC BIO_set_retry_special
 DYNAMIC BIO_set_retry_write
+DYNAMIC BIO_set_send_flags
 DYNAMIC BIO_should_io_special
 DYNAMIC BIO_should_read
 DYNAMIC BIO_should_retry
@@ -76,6 +77,7 @@ DYNAMIC D2I_ECDSA_SIG_RS
 DYNAMIC D2I_PUBKEY
 DYNAMIC D2I_RSAPUBLICKEY
 DYNAMIC D2I_X509
+DYNAMIC ERR_clear_error
 DYNAMIC ERR_error_string
 DYNAMIC ERR_free_strings
 DYNAMIC ERR_func_error_string

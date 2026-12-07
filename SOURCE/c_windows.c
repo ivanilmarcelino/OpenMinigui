@@ -74,6 +74,13 @@
 
 #include "hbatomic.h"
 
+/* Dark mode (c_dark.c) */
+BOOL     HMG_DarkIsOn( void );
+void     HMG_DarkPrepareDC( UINT nMsg, HDC hDC );
+HBRUSH   HMG_DarkCtlBrush( UINT nMsg );
+HBRUSH   HMG_DarkFormBrush( void );
+COLORREF HMG_SysColor( int nIndex );
+
 #define DEFAULT_LISTENER   "EVENTS"
 #define MAX_EVENTS         64
 
@@ -156,6 +163,7 @@ static HB_BOOL WinEventRemove( HWND hWnd, const char *pszName, UINT message );
 
 LRESULT CALLBACK MsgOnlyWndProc( HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam );
 LRESULT CALLBACK WndProc( HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam );
+BOOL HMG_DpiWndProc( HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam, LRESULT * pResult );
 
 // Extern variables
 extern HWND g_hWndMain;
@@ -385,12 +393,7 @@ static HB_BOOL AppEventRemove( HWND hWnd, const char *pszProp, UINT message )
 static LRESULT AppEventDo( EVENTSHOLDER *events, HB_BOOL bOnce, HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam )
 {
    size_t   nPos = AppEventScan( events, message );
-   if
-   (
-      ( nPos > 0 )
-   && events->active
-   && ( events->events[nPos - 1].active && ( ( events->events[nPos - 1].bAction != NULL ) && HB_IS_BLOCK( events->events[nPos - 1].bAction ) ) )
-   )
+   if( ( nPos > 0 ) && events->active && ( events->events[nPos - 1].active && ( ( events->events[nPos - 1].bAction != NULL ) && HB_IS_BLOCK( events->events[nPos - 1].bAction ) ) ) )
    {
       PHB_ITEM phWnd = hb_itemPutNInt( NULL, ( HB_PTRUINT ) hWnd );
       PHB_ITEM pmessage = hb_itemPutNS( NULL, message );
@@ -867,12 +870,7 @@ static HB_BOOL WinEventRemove( HWND hWnd, const char *pszProp, UINT message )
 static LRESULT WinEventDo( WINEVENTSHOLDER *events, HB_BOOL bOnce, HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam )
 {
    size_t   nPos = WinEventScan( events, message );
-   if
-   (
-      ( nPos > 0 )
-   && events->active
-   && ( events->events[nPos - 1].active && ( ( events->events[nPos - 1].bAction != NULL ) && HB_IS_BLOCK( events->events[nPos - 1].bAction ) ) )
-   )
+   if( ( nPos > 0 ) && events->active && ( events->events[nPos - 1].active && ( ( events->events[nPos - 1].bAction != NULL ) && HB_IS_BLOCK( events->events[nPos - 1].bAction ) ) ) )
    {
       PHB_ITEM phWnd = hb_itemPutNInt( NULL, ( HB_PTRUINT ) hWnd );
       PHB_ITEM pmessage = hb_itemPutNS( NULL, message );
@@ -1407,6 +1405,17 @@ LRESULT CALLBACK WndProc( HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam 
 {
    LRESULT  r = 0;
    PHB_SYMB g_ListenerSymb = hb_dynsymSymbol( g_ListenerDyns );
+
+   /* Per-monitor DPI: initialize form DPI, process monitor changes, and
+      clear per-window state when the HWND is destroyed. */
+   if( message == WM_CREATE || message == 0x02E0 /* WM_DPICHANGED */ ||
+       message == WM_WINDOWPOSCHANGED || message == WM_NCDESTROY )
+   {
+      LRESULT dpiResult;
+      if( HMG_DpiWndProc( hWnd, message, wParam, lParam, &dpiResult ) )
+         return dpiResult;
+   }
+
    if( message == WM_DESTROY )
    {
       AppEventRemove( hWnd, "ONCE", 0 );
@@ -1419,6 +1428,10 @@ LRESULT CALLBACK WndProc( HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam 
          }
       }
    }
+
+   /* Dark mode: prepare DC colours before Events() may override them */
+   if( message >= WM_CTLCOLORMSGBOX && message <= WM_CTLCOLORSTATIC )
+      HMG_DarkPrepareDC( message, ( HDC ) wParam );
 
    if( message >= WM_APP && message <= ( WM_APP + MAX_EVENTS ) )
    {
@@ -1443,6 +1456,11 @@ LRESULT CALLBACK WndProc( HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam 
       }
 #endif
    }
+
+   /* Dark mode: if Events() did not supply a brush, return a dark one */
+   if( message >= WM_CTLCOLORMSGBOX && message <= WM_CTLCOLORSTATIC &&
+       HMG_DarkIsOn() && r == 0 )
+      return ( LRESULT ) HMG_DarkCtlBrush( message );
 
    return( r != 0 ) ? r : DefWindowProc( hWnd, message, wParam, lParam );
 }
@@ -1544,21 +1562,7 @@ HB_FUNC( INITWINDOW )
       ExStyle |= WS_EX_CONTROLPARENT | WS_EX_STATICEDGE;
    }
 
-   hwnd = CreateWindowEx
-      (
-         ExStyle,
-         lpClassName,
-         lpWindowName,
-         Style,
-         hb_parni( 2 ),
-         hb_parni( 3 ),
-         hb_parni( 4 ),
-         hb_parni( 5 ),
-         hmg_par_raw_HWND( 13 ),
-         ( HMENU ) NULL,
-         GetInstance(),
-         NULL
-      );
+   hwnd = CreateWindowEx( ExStyle, lpClassName, lpWindowName, Style, hb_parni( 2 ), hb_parni( 3 ), hb_parni( 4 ), hb_parni( 5 ), hmg_par_raw_HWND( 13 ), ( HMENU ) NULL, GetInstance(), NULL );
    if( NULL != hwnd )
    {
       hmg_ret_raw_HWND( hwnd );
@@ -1637,21 +1641,7 @@ HB_FUNC( INITMODALWINDOW )
       Style |= WS_HSCROLL;
    }
 
-   hwnd = CreateWindowEx
-      (
-         ExStyle,
-         lpClassName,
-         lpWindowName,
-         Style,
-         hb_parni( 2 ),
-         hb_parni( 3 ),
-         hb_parni( 4 ),
-         hb_parni( 5 ),
-         hmg_par_raw_HWND( 6 ),
-         ( HMENU ) NULL,
-         GetInstance(),
-         NULL
-      );
+   hwnd = CreateWindowEx( ExStyle, lpClassName, lpWindowName, Style, hb_parni( 2 ), hb_parni( 3 ), hb_parni( 4 ), hb_parni( 5 ), hmg_par_raw_HWND( 6 ), ( HMENU ) NULL, GetInstance(), NULL );
    if( NULL != hwnd )
    {
       hmg_ret_raw_HWND( hwnd );
@@ -1713,21 +1703,7 @@ HB_FUNC( INITSPLITCHILDWINDOW )
       Style |= WS_HSCROLL;
    }
 
-   hwnd = CreateWindowEx
-      (
-         WS_EX_STATICEDGE | WS_EX_TOOLWINDOW,
-         lpClassName,
-         lpWindowName,
-         Style,
-         0,
-         0,
-         hb_parni( 1 ),
-         hb_parni( 2 ),
-         0,
-         ( HMENU ) NULL,
-         GetInstance(),
-         NULL
-      );
+   hwnd = CreateWindowEx( WS_EX_STATICEDGE | WS_EX_TOOLWINDOW, lpClassName, lpWindowName, Style, 0, 0, hb_parni( 1 ), hb_parni( 2 ), 0, ( HMENU ) NULL, GetInstance(), NULL );
    if( NULL != hwnd )
    {
       hmg_ret_raw_HWND( hwnd );
@@ -1831,8 +1807,7 @@ HB_FUNC( REGISTERWINDOW )
 #ifndef UNICODE
    LPCSTR      lpCursorName = HB_ISCHAR( 4 ) ? hb_parc( 4 ) : ( HB_ISNUM( 4 ) ? MAKEINTRESOURCE( hmg_par_WORD( 4 ) ) : NULL );
 #else
-   LPWSTR      lpCursorName = HB_ISCHAR( 4 ) ? AnsiToWide( ( char * ) hb_parc( 4 ) ) :
-      ( HB_ISNUM( 4 ) ? ( LPWSTR ) MAKEINTRESOURCE( hmg_par_WORD( 4 ) ) : NULL );
+   LPWSTR      lpCursorName = HB_ISCHAR( 4 ) ? AnsiToWide( ( char * ) hb_parc( 4 ) ) : ( HB_ISNUM( 4 ) ? ( LPWSTR ) MAKEINTRESOURCE( hmg_par_WORD( 4 ) ) : NULL );
 #endif
    WndClass.style = CS_DBLCLKS | /*CS_HREDRAW | CS_VREDRAW |*/ CS_OWNDC;
    WndClass.lpfnWndProc = WndProc;
@@ -1865,7 +1840,8 @@ HB_FUNC( REGISTERWINDOW )
    {
       if( HB_PARNI( 3, 1 ) == -1 )
       {
-         hBrush = ( HBRUSH ) ( COLOR_BTNFACE + 1 );
+         HBRUSH hDark = HMG_DarkFormBrush();
+         hBrush = ( hDark != NULL ) ? hDark : ( HBRUSH ) ( COLOR_BTNFACE + 1 );
       }
       else
       {
@@ -1878,8 +1854,7 @@ HB_FUNC( REGISTERWINDOW )
 #ifndef UNICODE
       LPCTSTR  lpImageName = HB_ISCHAR( 3 ) ? hb_parc( 3 ) : ( HB_ISNUM( 3 ) ? MAKEINTRESOURCE( hmg_par_WORD( 3 ) ) : NULL );
 #else
-      LPWSTR   lpImageName = HB_ISCHAR( 3 ) ? AnsiToWide( ( char * ) hb_parc( 3 ) ) :
-         ( HB_ISNUM( 3 ) ? ( LPWSTR ) MAKEINTRESOURCE( hmg_par_WORD( 3 ) ) : NULL );
+      LPWSTR   lpImageName = HB_ISCHAR( 3 ) ? AnsiToWide( ( char * ) hb_parc( 3 ) ) : ( HB_ISNUM( 3 ) ? ( LPWSTR ) MAKEINTRESOURCE( hmg_par_WORD( 3 ) ) : NULL );
 #endif
       if( lpImageName != NULL )
       {
@@ -2195,7 +2170,7 @@ HB_FUNC( REBAR_GETBANDINFO )
    HB_STORVNL( ( LONG ) rbbi.cxIdeal, -1, 7 );
 }
 
-#if defined( __VERSION__ ) && defined( __clang__ ) && ! defined( __BORLANDC__ )
+#if defined( __VERSION__ ) && defined( __clang__ ) && !defined( __BORLANDC__ )
 
 /* ---------- Zig Detection ---------- */
 static int is_zig_compiler( void )
@@ -2224,7 +2199,7 @@ static int is_zig_compiler( void )
 /* Expose Zig detection as a Boolean function */
 HB_FUNC( ZIGCOMPILERDETECTED )
 {
-#if defined( __VERSION__ ) && defined( __clang__ ) && ! defined( __BORLANDC__ )
+#if defined( __VERSION__ ) && defined( __clang__ ) && !defined( __BORLANDC__ )
    hb_retl( is_zig_compiler() );
 #else
    hb_retl( 0 );

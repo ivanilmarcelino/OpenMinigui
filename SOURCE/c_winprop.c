@@ -55,7 +55,6 @@
  + EnumProps()
  + EnumPropsEx()
  ---------------------------------------------------------------------------*/
-
 #include <mgdefs.h>
 
 #include "hbapiitm.h"
@@ -89,7 +88,6 @@ HB_FUNC( SETPROP )
 #else
    LPWSTR   pW;
 #endif
-
    hb_retl( HB_FALSE );
 
    // Validate parameters

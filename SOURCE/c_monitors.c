@@ -97,8 +97,7 @@ BOOL CALLBACK _MonitorEnumProc0( HMONITOR hMonitor, HDC hdcMonitor, LPRECT lprcM
    hb_arraySetNInt( pMonitor, 1, ( LONG_PTR ) hMonitor );   // Set monitor handle.
    hb_itemArrayPut( pMonitor, 2, pRect );                   // Set monitor rectangle.
    hb_arrayAddForward( ( PHB_ITEM ) dwData, pMonitor );     // Add monitor data to main array.
-
-   hb_itemRelease( pMonitor );                              // Release temporary items.
+   hb_itemRelease( pMonitor );                  // Release temporary items.
    hb_itemRelease( pRect );
 
    return TRUE;
@@ -113,13 +112,13 @@ HB_FUNC( GETMONITORINFO )
 
    if( GetMonitorInfo( hmg_par_raw_HMONITOR( 1 ), &mi ) )
    {
-      PHB_ITEM pMonInfo = hb_itemArrayNew( 3 );                // Create array for monitor info.
+      PHB_ITEM pMonInfo = hb_itemArrayNew( 3 ); // Create array for monitor info.
       PHB_ITEM pMonitor = Rect2Hash( &mi.rcMonitor );          // Convert monitor rectangle to hash.
       PHB_ITEM pWork = Rect2Hash( &mi.rcWork );                // Convert work area rectangle to hash.
       hb_itemArrayPut( pMonInfo, 1, pMonitor );                // Set monitor rectangle.
       hb_itemArrayPut( pMonInfo, 2, pWork );                   // Set work area rectangle.
       hb_arraySetNInt( pMonInfo, 3, ( LONG_PTR ) mi.dwFlags ); // Set monitor flags.
-      hb_itemReturnRelease( pMonInfo );                        // Return monitor info array.
+      hb_itemReturnRelease( pMonInfo );   // Return monitor info array.
       hb_itemRelease( pMonitor );
       hb_itemRelease( pWork );
    }
@@ -183,8 +182,9 @@ HB_FUNC( MONITORFROMWINDOW )
 #define MONITOR_CENTER     0x0001   // Center the rect on monitor
 #define MONITOR_CLIP       0x0000   // Clip the rect to monitor
 #define MONITOR_WORKAREA   0x0002   // Use the monitor's work area
-#define MONITOR_AREA       0x0000   // Use the monitor's entire area
-
+#define MONITOR_AREA       0x0000 \
+ \
+   // Use the monitor's entire area
 HB_FUNC( WINDOWTOMONITOR )
 {
    HWND  hwnd = hmg_par_raw_HWND( 1 );

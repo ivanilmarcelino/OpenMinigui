@@ -72,6 +72,7 @@
       [ OF <parent> ]  [ PARENT <parent> ] ;
       [ CAPTION <caption> ];
       [ BUTTONSIZE <w> , <h> ] ;
+      [ ICONSIZE <iw> , <ih> ] ;
       [ IMAGELIST <imagelst> ] ;
       [ HOTIMAGELIST <hotimagelst> ] ;
       [ FONT <f> ] ;
@@ -93,7 +94,7 @@
       [ <mixedbuttons: MIXEDBUTTONS> ] ;
       [ <break: BREAK> ] ;
    => ;
-   _BeginToolBarEx ( <(name)>, <(parent)>, , , <w>, <h>, <caption>, , <f>, <s>, <tooltip>, <.flat.>, <.bottom.>, <.righttext.>, <.break.>, <.bold.>, <.italic.>, <.underline.>, <.strikeout.>, <.border.>, <.mixedbuttons.>, <r>, <tbsize>, <imagelst>, <hotimagelst>, <.wrap.>, <.custom.> )
+   _BeginToolBarEx ( <(name)>, <(parent)>, , , <w>, <h>, <caption>, , <f>, <s>, <tooltip>, <.flat.>, <.bottom.>, <.righttext.>, <.break.>, <.bold.>, <.italic.>, <.underline.>, <.strikeout.>, <.border.>, <.mixedbuttons.>, <r>, <tbsize>, <imagelst>, <hotimagelst>, <.wrap.>, <.custom.>, <iw>, <ih> )
 
 
 #xcommand  END TOOLBAR ;

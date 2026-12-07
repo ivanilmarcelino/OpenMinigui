@@ -45,23 +45,22 @@
     Copyright 2001-2021 Alexander S.Kresin <alex@kresin.ru>
 
 -------------------------------------------------------------------------*/
-
 #include <mgdefs.h>        // Include Minigui definitions and function prototypes
 #include "hbapierr.h"      // Include Harbour error handling
-
 #ifndef __XHARBOUR__
 #include "hbwinuni.h"      // Include Harbour-specific Windows Unicode support
 #else
+
 // Define HB_WCHAR as a wide-character type for compatibility with xHarbour
-typedef wchar_t HB_WCHAR;
+typedef wchar_t   HB_WCHAR;
 #endif
 
 // Define EM_GETCUEBANNER if not defined in the system headers (for retrieving cue banner text)
-#if (!defined(EM_GETCUEBANNER))
-#if (!defined(ECM_FIRST))
-#define ECM_FIRST 0x1500                // Base constant for edit control messages
+#if ( !defined( EM_GETCUEBANNER ) )
+#if ( !defined( ECM_FIRST ) )
+#define ECM_FIRST 0x1500   // Base constant for edit control messages
 #endif
-#define EM_GETCUEBANNER (ECM_FIRST + 2) // Define EM_GETCUEBANNER as a message ID for retrieving cue banner text
+#define EM_GETCUEBANNER ( ECM_FIRST + 2 ) // Define EM_GETCUEBANNER as a message ID for retrieving cue banner text
 #endif
 
 /*
@@ -87,9 +86,8 @@ typedef wchar_t HB_WCHAR;
  */
 HB_FUNC( GETCUEBANNERTEXT )
 {
-   HWND hwnd = hmg_par_raw_HWND( 1 ); // Get the window handle from the function parameters
-
-   if( IsWindow( hwnd ) ) // Check if the provided handle is a valid window
+   HWND  hwnd = hmg_par_raw_HWND( 1 );    // Get the window handle from the function parameters
+   if( IsWindow( hwnd ) )                 // Check if the provided handle is a valid window
    {
       // Allocate memory for a buffer to store the cue banner text as a wide string
       HB_WCHAR *lpWCStr = ( HB_WCHAR * ) hb_xgrab( 256 * sizeof( HB_WCHAR ) );
@@ -107,10 +105,10 @@ HB_FUNC( GETCUEBANNERTEXT )
       }
       else
       {
-         hb_retc_null(); // Return NULL if cue banner retrieval fails
+         hb_retc_null();                  // Return NULL if cue banner retrieval fails
       }
 
-      hb_xfree( lpWCStr ); // Free the allocated memory for the buffer
+      hb_xfree( lpWCStr );                // Free the allocated memory for the buffer
    }
    else
    {
@@ -145,9 +143,8 @@ HB_FUNC( GETCUEBANNERTEXT )
  */
 HB_FUNC( SENDMESSAGESTRINGW )
 {
-   HWND hwnd = hmg_par_raw_HWND( 1 ); // Get the window handle from function parameters
-
-   if( IsWindow( hwnd ) ) // Check if the provided handle is a valid window
+   HWND  hwnd = hmg_par_raw_HWND( 1 );    // Get the window handle from function parameters
+   if( IsWindow( hwnd ) )                 // Check if the provided handle is a valid window
    {
       // Convert the provided multibyte string to a wide string (Unicode) if it is not empty
       HB_WCHAR *lpWCStr = ( HB_WCHAR * ) ( hb_parclen( 4 ) == 0 ? NULL : hb_mbtowc( hb_parc( 4 ) ) );

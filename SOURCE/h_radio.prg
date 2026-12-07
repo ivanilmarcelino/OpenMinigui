@@ -157,7 +157,7 @@ FUNCTION _DefineRadioGroup( ;
       ParentFormHandle := GetFormHandle( ParentFormName )
 
       _CreateRuntimeRadioGroup( aHandles, ParentFormHandle, aOptions, x, y, Width, Spacing, ;
-         Horizontal, Invisible, NoTabStop, LeftJustify, AutoSize, FontHandle, ;
+         Horizontal, Invisible, NoTabStop, LeftJustify, AutoSize, @FontHandle, ;
          @FontName, @FontSize, Bold, Italic, Underline, StrikeOut, ToolTip, ;
          ParentFormName, @nBackWidth )
    ENDIF

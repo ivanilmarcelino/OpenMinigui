@@ -63,16 +63,15 @@ PROCEDURE Init
 
    PUBLIC _HMG_SYSDATA [ _HMG_SYSDATA_SIZE ]
 
-// JP Drag Image
    _HMG_ActiveDragImageHandle := 0
-// JP MDI
+
    _HMG_MainClientMDIHandle := 0
    _HMG_MainClientMDIName  := ""
    _HMG_ActiveMDIChildIndex := 0
    _HMG_BeginWindowMDIActive := .F.
    _HMG_MdiChildActive  := .F.
    _HMG_ActiveStatusHandle  := 0
-// (JK) HMG 1.0 Experimental Build 6
+
    _HMG_ErrorLogFile := ""
    _HMG_CreateErrorlog := .T.
 
@@ -95,7 +94,7 @@ PROCEDURE Init
    _HMG_IsXP := os_isWinXP()
    _HMG_IsXPorLater := IsWinXPorLater ()
    _HMG_IsThemed := IsThemed ()
-   _HMG_IsBcc77OrLater := ( "7.7" $ iif( IsExe64(), hb_Ccompiler(), hb_compiler() ) .OR. MSC_VER() > 0 .OR. ZigCompilerDetected() )
+   _HMG_IsBcc77OrLater := ( "Embarcadero C++ 7" $ hb_Ccompiler() .OR. MSC_VER() > 0 .OR. ZigCompilerDetected() )
 
    _HMG_LANG_ID := ''
 
@@ -127,6 +126,7 @@ PROCEDURE Init
    _HMG_bOnWndLaunch      := {|hWnd, nMsg, wParam, lParam| Do_OnWndLaunch( hWnd, nMsg, wParam, lParam ) }
    _HMG_bOnCtlLaunch      := {|hWnd, nMsg, wParam, lParam| Do_OnCtlLaunch( hWnd, nMsg, wParam, lParam ) }
 #endif
+
    _HMG_DateTextBoxActive := .F.
 
    _HMG_ThisFormName := Nil
@@ -473,13 +473,11 @@ PROCEDURE Init
 #endif
 
 #if ! defined( __XHARBOUR__ ) && ( ( __HARBOUR__ - 0 ) > 0x030100 )
-
 #ifdef UNICODE
    Set ( _SET_CODEPAGE, "UTF8" )
 #else
    InitCodePage()
 #endif
-
 #endif
 
    InitMessages()

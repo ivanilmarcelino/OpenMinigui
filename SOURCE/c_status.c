@@ -43,7 +43,6 @@
     "HWGUI"
     Copyright 2001-2021 Alexander S.Kresin <alex@kresin.ru>
  ---------------------------------------------------------------------------*/
-
 #define _WIN32_IE 0x0501
 
 #include <mgdefs.h>

@@ -57,6 +57,7 @@
 #define hb_storclen_buffer hb_storclenAdopt
 #endif
 #ifdef UNICODE
+
 // Function declaration for checking if a window has a specific class name in Unicode.
 BOOL  _isValidCtrlClassW( HWND hwndTip, LPWSTR ClassName );
 
@@ -106,6 +107,7 @@ BOOL _isValidCtrlClassW( HWND hwndTip, LPWSTR ClassName )
 }
 
 #else
+
 // Function declaration for checking if a window has a specific class name in ASCII.
 BOOL  _isValidCtrlClassA( HWND hwndTip, const char *ClassName );
 
@@ -176,7 +178,7 @@ BOOL _isValidCtrlClassA( HWND hwndTip, const char *ClassName )
  */
 HB_FUNC( GETCLASSNAME )
 {
-   HWND  hwnd = hmg_par_raw_HWND( 1 );    // Retrieve the window handle from the function's first parameter.
+   HWND  hwnd = hmg_par_raw_HWND( 1 );                   // Retrieve the window handle from the function's first parameter.
    if( IsWindow( hwnd ) )                 // Check if the handle corresponds to a valid window.
    {
       char  ClassName[256];               // Buffer to hold the window class name.
@@ -227,7 +229,7 @@ HB_FUNC( GETCLASSNAMEBYREF )
 {
    HWND     hwnd = hmg_par_raw_HWND( 1 ); // Get the window handle from the function's first parameter.
    HB_SIZE  nLen = hb_parcsiz( 2 );       // Get the size of the buffer for storing the class name.
-   hb_retni( 0 );                         // Default return value (0) if retrieval fails.
+   hb_retni( 0 ); // Default return value (0) if retrieval fails.
    if( IsWindow( hwnd ) && nLen > 1 )                    // Proceed if the window is valid and buffer size is adequate.
    {
       char  *pBuffer = ( char * ) hb_xgrab( nLen + 1 );  // Allocate memory for the buffer.
@@ -380,17 +382,10 @@ HB_FUNC( SETWINDOWSTYLE )
 
    if( IsWindow( hwnd ) )
    {
-      LONG_PTR OldStyle = GetWindowLongPtr( hwnd, GWL_STYLE ); // Retrieve current window style.
-      LONG_PTR NewStyle = hmg_par_raw_LONG_PTR( 2 );           // New style to be set.
-      HB_RETNL
-      (
-         SetWindowLongPtr
-            (
-               hwnd,
-               GWL_STYLE,  // Update the window style based on the 3rd parameter.
-               ( ( BOOL ) hb_parl( 3 ) ) ? OldStyle | NewStyle : OldStyle & ( ~NewStyle )
-            )
-      );
+      LONG_PTR OldStyle = GetWindowLongPtr( hwnd, GWL_STYLE );    // Retrieve current window style.
+      LONG_PTR NewStyle = hmg_par_raw_LONG_PTR( 2 );              // New style to be set.
+      HB_RETNL( SetWindowLongPtr( hwnd, GWL_STYLE, // Update the window style based on the 3rd parameter.
+      ( ( BOOL ) hb_parl( 3 ) ) ? OldStyle | NewStyle : OldStyle & ( ~NewStyle ) ) );
    }
    else
    {

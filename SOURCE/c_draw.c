@@ -48,9 +48,8 @@
    Parts of this code are contributed and used here under permission of the
    author: Copyright 2017 (C) P.Chornyj <myorg63@mail.ru>
  */
-
 #include <mgdefs.h>
-#include "hbapiitm.h"  // Harbour API for item manipulation
+#include "hbapiitm.h"   // Harbour API for item manipulation
 
 // Define GdiFlush for certain compilers that may not have it
 #if ( defined( __BORLANDC__ ) && ( __BORLANDC__ <= 1410 ) ) || defined( __WATCOMC__ )
@@ -60,8 +59,9 @@ WINGDIAPI BOOL WINAPI      GdiFlush( void );
 // External functions for handling color references and rectangles
 extern HB_EXPORT BOOL      Array2ColorRef( PHB_ITEM aCRef, COLORREF *cr ); // Converts array to COLORREF
 extern HB_EXPORT BOOL      Array2Rect( PHB_ITEM aRect, RECT *rc );         // Converts array to RECT
-extern HB_EXPORT PHB_ITEM  Rect2Array( RECT *rc );                         // Converts RECT to array
+extern HB_EXPORT PHB_ITEM  Rect2Array( RECT *rc );
 
+// Converts RECT to array
 // Begins the paint process for a window, returning a device context handle.
 HB_FUNC( BEGINPAINT )
 {

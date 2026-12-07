@@ -59,9 +59,10 @@ LPWSTR      AnsiToWide( LPCSTR );
 void pascal DelResource( HANDLE hResource );
 
 /* ------------------------------------------------------------------------ */
-/* Compatibility Layer                                                      */
-/* ------------------------------------------------------------------------ */
 
+/* Compatibility Layer                                                      */
+
+/* ------------------------------------------------------------------------ */
 #ifndef HMG_LEGACY_OFF
 
 /* 
@@ -71,11 +72,12 @@ void pascal DelResource( HANDLE hResource );
 #if !defined( __MINGW32__ ) && !defined( __XHARBOUR__ ) && ( __HARBOUR__ - 0 > 0x020000 ) && ( __HARBOUR__ - 0 < 0x030200 )
 HB_FUNC_TRANSLATE( HB_SETCODEPAGE, HB_CDPSELECT )
 #endif
-
 #endif
 
 /* ------------------------------------------------------------------------ */
+
 /* Utility Wrappers                                                         */
+
 /* ------------------------------------------------------------------------ */
 
 /*
@@ -454,11 +456,11 @@ HB_FUNC( MOVEBTNTEXTBOX )
 }
 
 /* ------------------------------------------------------------------------ */
+
 /* Compatibility (Date / String)                                            */
+
 /* ------------------------------------------------------------------------ */
-
 #if defined( __XHARBOUR__ ) || ( __HARBOUR__ - 0 < 0x030200 )
-
 #include "hbapiitm.h"
 #include "hbapicdp.h"
 #include "hbapierr.h"
@@ -497,5 +499,4 @@ HB_FUNC( HB_LEFTEQI )
       hb_errRT_BASE_SubstR( EG_ARG, 1071, NULL, HB_ERR_FUNCNAME, HB_ERR_ARGS_BASEPARAMS );
    }
 }
-
 #endif

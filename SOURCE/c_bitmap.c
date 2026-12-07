@@ -622,19 +622,7 @@ HANDLE DibFromBitmap( HBITMAP hbm, HPALETTE hpal )
     */
    lpbi = ( LPBITMAPINFOHEADER ) GlobalLock( hdib );
 
-   if
-   (
-      GetDIBits
-         (
-            hdc,
-            hbm,
-            0L,
-            ( DWORD ) bi.biHeight,
-            ( LPBYTE ) lpbi + ( WORD ) lpbi->biSize + PaletteSize( lpbi ),
-            ( LPBITMAPINFO ) lpbi,
-            ( DWORD ) DIB_RGB_COLORS
-         ) == 0
-   )
+   if( GetDIBits( hdc, hbm, 0L, ( DWORD ) bi.biHeight, ( LPBYTE ) lpbi + ( WORD ) lpbi->biSize + PaletteSize( lpbi ), ( LPBITMAPINFO ) lpbi, ( DWORD ) DIB_RGB_COLORS ) == 0 )
    {
       GlobalUnlock( hdib );
 
@@ -1326,7 +1314,7 @@ VOID DrawGlyph( HDC hDC, int x, int y, int dx, int dy, HBITMAP hBmp, COLORREF rg
 BOOL GetImageSize( const char *fn, int *x, int *y )
 {
    unsigned char  buf[24];
-   FILE           *f;
+   PHB_FILE       f;
 
    *x = *y = 0;
 
@@ -1335,17 +1323,17 @@ BOOL GetImageSize( const char *fn, int *x, int *y )
       return FALSE;
    }
 
-   // Open file in binary read mode
-   f = fopen( fn, "rb" );
+   // Harbour file API preserves the configured filename encoding.
+   f = hb_fileExtOpen( fn, NULL, FO_READ | FO_SHARED, NULL, NULL );
    if( !f )
    {
       return FALSE;
    }
 
    // Read first 24 bytes
-   if( fread( buf, 1, 24, f ) != 24 )
+   if( hb_fileRead( f, buf, 24, -1 ) != 24 )
    {
-      fclose( f );
+      hb_fileClose( f );
       return FALSE;
    }
 
@@ -1356,9 +1344,9 @@ BOOL GetImageSize( const char *fn, int *x, int *y )
       int            segLength;
 
       // Move past SOI
-      fseek( f, 2, SEEK_SET );
+      hb_fileSeek( f, 2, FS_SET );
 
-      while( fread( marker, 1, 4, f ) == 4 )
+      while( hb_fileRead( f, marker, 4, -1 ) == 4 )
       {
          if( marker[0] != 0xFF )
          {
@@ -1375,11 +1363,11 @@ BOOL GetImageSize( const char *fn, int *x, int *y )
          if( marker[1] == 0xC0 || marker[1] == 0xC1 || marker[1] == 0xC2 || marker[1] == 0xC3 || marker[1] == 0xC9 || marker[1] == 0xCA || marker[1] == 0xCB )
          {
             unsigned char  dims[5];
-            if( fread( dims, 1, 5, f ) == 5 )
+            if( hb_fileRead( f, dims, 5, -1 ) == 5 )
             {
                *y = ( dims[1] << 8 ) | dims[2];
                *x = ( dims[3] << 8 ) | dims[4];
-               fclose( f );
+               hb_fileClose( f );
                return TRUE;
             }
             break;
@@ -1387,11 +1375,11 @@ BOOL GetImageSize( const char *fn, int *x, int *y )
          else
          {
             // Skip rest of segment
-            fseek( f, segLength - 2, SEEK_CUR );
+            hb_fileSeek( f, segLength - 2, FS_RELATIVE );
          }
       }
 
-      fclose( f );
+      hb_fileClose( f );
       return FALSE;  // no SOF found
    }
 
@@ -1400,7 +1388,7 @@ BOOL GetImageSize( const char *fn, int *x, int *y )
    {
       *x = buf[6] + ( buf[7] << 8 );
       *y = buf[8] + ( buf[9] << 8 );
-      fclose( f );
+      hb_fileClose( f );
       return TRUE;
    }
 
@@ -1423,11 +1411,11 @@ BOOL GetImageSize( const char *fn, int *x, int *y )
    {
       *x = ( buf[16] << 24 ) + ( buf[17] << 16 ) + ( buf[18] << 8 ) + buf[19];
       *y = ( buf[20] << 24 ) + ( buf[21] << 16 ) + ( buf[22] << 8 ) + buf[23];
-      fclose( f );
+      hb_fileClose( f );
       return TRUE;
    }
 
-   fclose( f );
+   hb_fileClose( f );
    return FALSE;
 }
 

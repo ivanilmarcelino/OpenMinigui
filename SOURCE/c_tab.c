@@ -167,7 +167,7 @@ HB_FUNC( INITTABCONTROL )
    // Create tab control window with specified styles and position.
    hbutton = CreateWindow
       (
-         WC_TABCONTROL,          // Class name for the tab control.
+         WC_TABCONTROL,                   // Class name for the tab control.
          NULL,                   // No initial text.
          Style,                  // Combined styles.
          hb_parni( 3 ),          // X position.
@@ -180,8 +180,8 @@ HB_FUNC( INITTABCONTROL )
          NULL                    // No additional creation parameters.
       );
 
-   tie.mask = TCIF_TEXT;   // Only text is used in each tab item.
-   tie.iImage = -1;        // No images for tab items by default.
+   tie.mask = TCIF_TEXT;         // Only text is used in each tab item.
+   tie.iImage = -1;              // No images for tab items by default.
 
    // Loop through each tab item in reverse to insert into tab control.
    for( i = l; i >= 0; i = i - 1 )
@@ -193,14 +193,13 @@ HB_FUNC( INITTABCONTROL )
 #endif
       tie.pszText = lpText;
 
-      TabCtrl_InsertItem( hbutton, 0, &tie );         // Insert tab item at position 0.
+      TabCtrl_InsertItem( hbutton, 0, &tie );   // Insert tab item at position 0.
 #ifdef UNICODE
-      hb_xfree( lpText );                 // Free allocated memory for Unicode strings.
+      hb_xfree( lpText );  // Free allocated memory for Unicode strings.
 #endif
    }
 
    TabCtrl_SetCurSel( hbutton, hb_parni( 8 ) - 1 );   // Set the initial selected tab.
-
    hmg_ret_raw_HWND( hbutton );              // Return the tab control handle.
 }
 
@@ -276,9 +275,8 @@ HB_FUNC( TABCTRL_INSERTITEM )
    tie.pszText = lpText;
 
    TabCtrl_InsertItem( hmg_par_raw_HWND( 1 ), hb_parni( 2 ), &tie ); // Insert item.
-
 #ifdef UNICODE
-   hb_xfree( lpText );           // Free memory for Unicode strings.
+   hb_xfree( lpText );  // Free memory for Unicode strings.
 #endif
 }
 
@@ -324,9 +322,9 @@ HB_FUNC( TABCTRL_DELETEITEM )
 HB_FUNC( SETTABCAPTION )
 {
 #ifndef UNICODE
-   LPSTR    lpText = ( LPSTR ) hb_parc( 3 ); // ANSI text parameter.
+   LPSTR    lpText = ( LPSTR ) hb_parc( 3 );                // ANSI text parameter.
 #else
-   LPWSTR   lpText = AnsiToWide( ( char * ) hb_parc( 3 ) );             // Unicode conversion for text.
+   LPWSTR   lpText = AnsiToWide( ( char * ) hb_parc( 3 ) ); // Unicode conversion for text.
 #endif
    TC_ITEM  tie;
 
@@ -334,9 +332,8 @@ HB_FUNC( SETTABCAPTION )
    tie.pszText = lpText;
 
    TabCtrl_SetItem( hmg_par_raw_HWND( 1 ), hb_parni( 2 ) - 1, &tie );   // Set tab caption.
-
 #ifdef UNICODE
-   hb_xfree( lpText );              // Free memory for Unicode strings.
+   hb_xfree( lpText );  // Free memory for Unicode strings.
 #endif
 }
 

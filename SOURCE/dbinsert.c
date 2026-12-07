@@ -104,12 +104,7 @@ HB_FUNC( DBINSERT )
             hb_fsSeekLarge( hFile, ( HB_FOFFSET ) pArea->uiHeaderLen + ( HB_FOFFSET ) pArea->uiRecordLen * ( HB_FOFFSET ) ( ulRec - 1 ), FS_SET );
             hb_fsReadLarge( hFile, pData, ulLen );
 
-            hb_fsSeekLarge
-            (
-               hFile,
-               ( HB_FOFFSET ) pArea->uiHeaderLen + ( HB_FOFFSET ) pArea->uiRecordLen * ( HB_FOFFSET ) ( pArea->ulRecCount - ulCount ),
-               FS_SET
-            );
+            hb_fsSeekLarge( hFile, ( HB_FOFFSET ) pArea->uiHeaderLen + ( HB_FOFFSET ) pArea->uiRecordLen * ( HB_FOFFSET ) ( pArea->ulRecCount - ulCount ), FS_SET );
             hb_fsReadLarge( hFile, pZero, ulLen1 );
 
             hb_fsSeekLarge( hFile, ( HB_FOFFSET ) pArea->uiHeaderLen + ( HB_FOFFSET ) pArea->uiRecordLen * ( HB_FOFFSET ) ( ulRec - 1 ), FS_SET );

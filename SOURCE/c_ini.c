@@ -43,7 +43,6 @@
     "HWGUI"
     Copyright 2001-2021 Alexander S.Kresin <alex@kresin.ru>
  ---------------------------------------------------------------------------*/
-
 #include <mgdefs.h>
 
 /* 
@@ -77,7 +76,7 @@ LPSTR    WideToAnsi( LPWSTR );
 #define HB_RETSTR( s )  hb_retc( s )
 #endif
 
-/*
+   /*
  * PROCEDURE hb_freeW( p )
  * Purpose: Internal helper to release memory allocated for Wide strings.
  * Logic: Only performs an action in UNICODE mode to prevent memory leaks 
@@ -90,6 +89,7 @@ LPSTR    WideToAnsi( LPWSTR );
    {
       hb_xfree( p );
    }
+
 #else
    HB_SYMBOL_UNUSED( p );
 #endif

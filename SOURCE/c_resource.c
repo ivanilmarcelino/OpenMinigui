@@ -49,7 +49,7 @@
    author: Copyright 2016 (C) P.Chornyj <myorg63@mail.ru>
 */
 #include <mgdefs.h>
-#include "hbapifs.h"                 // Include Harbour API for file system functions.
+#include "hbapifs.h"                // Include Harbour API for file system functions.
 
 // Function prototype to get the application instance handle.
 HINSTANCE         GetInstance( void );
@@ -60,8 +60,10 @@ LPWSTR            AnsiToWide( LPCSTR );
 #endif
 
 // Global variables
-static HINSTANCE  hResources = 0;    // Handle to the currently loaded resources DLL.
-static HINSTANCE  HMG_DllStore[255]; // Array to store handles of up to 256 loaded DLLs.
+static HINSTANCE  hResources = 0;   // Handle to the currently loaded resources DLL.
+static HINSTANCE  HMG_DllStore[255];
+
+// Array to store handles of up to 256 loaded DLLs.
 
 /*
  * HMG_LoadDll

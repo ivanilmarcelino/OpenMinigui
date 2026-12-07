@@ -59,7 +59,7 @@
           [ <lTransparent: TRANSPARENT> ] ;
           [ ANGLE <nAngle> ] ;
        =>;
-          drawtextout(<"window">,<nRow>,<nCol>,<cString>,<aRGB>,<aBkRGB>,<cFont>,<nSize>, ;
+          drawtextout(<(window)>,<nRow>,<nCol>,<cString>,<aRGB>,<aBkRGB>,<cFont>,<nSize>, ;
 		<.lBold.>,<.lItalic.>,<.lUnderline.>,<.lStrikeout.>,<.lTransparent.>,<nAngle>)
 
 #xcommand DRAW TEXT IN <context> ;

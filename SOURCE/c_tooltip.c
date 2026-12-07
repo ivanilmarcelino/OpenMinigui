@@ -47,7 +47,7 @@
    Parts of this code are contributed and used here under permission of the
    author: Copyright 2016 (C) P.Chornyj <myorg63@mail.ru>
  ----------------------------------------------------------------------*/
-#define _WIN32_IE    0x0501
+#define _WIN32_IE 0x0501
 #undef _WIN32_WINNT
 #define _WIN32_WINNT 0x0600
 
@@ -217,23 +217,7 @@ HB_FUNC( INITTOOLTIP )
       InitCommonControlsEx( &icex );
 
       /* Create a tooltip */
-      hmg_ret_raw_HWND
-      (
-         CreateWindow
-            (
-               TOOLTIPS_CLASS,
-               NULL,
-               dwStyle,
-               CW_USEDEFAULT,
-               CW_USEDEFAULT,
-               CW_USEDEFAULT,
-               CW_USEDEFAULT,
-               hwndParent,
-               ( HMENU ) NULL,
-               GetInstance(),
-               NULL
-            )
-      );
+      hmg_ret_raw_HWND( CreateWindow( TOOLTIPS_CLASS, NULL, dwStyle, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, hwndParent, ( HMENU ) NULL, GetInstance(), NULL ) );
    }
    else
    {
@@ -279,9 +263,9 @@ HB_FUNC( SETTOOLTIP )
          ti.hwnd = GetParent( hwndTool );
          ti.uId = ( UINT_PTR ) hwndTool;
 
-         if( SendMessage( hwndToolTip, TTM_GETTOOLINFO, ( WPARAM ) 0, ( LPARAM ) ( LPTOOLINFO ) &ti ) )
+         if( SendMessage( hwndToolTip, TTM_GETTOOLINFO, ( WPARAM ) 0, ( LPARAM ) ( LPTOOLINFO ) & ti ) )
          {
-            SendMessage( hwndToolTip, TTM_DELTOOL, ( WPARAM ) 0, ( LPARAM ) ( LPTOOLINFO ) &ti );
+            SendMessage( hwndToolTip, TTM_DELTOOL, ( WPARAM ) 0, ( LPARAM ) ( LPTOOLINFO ) & ti );
          }
 
          if( hb_parclen( 2 ) > 0 )
@@ -289,7 +273,7 @@ HB_FUNC( SETTOOLTIP )
             ti.lpszText = lpText;
          }
 
-         hmg_ret_L( SendMessage( hwndToolTip, TTM_ADDTOOL, ( WPARAM ) 0, ( LPARAM ) ( LPTOOLINFO ) &ti ) );
+         hmg_ret_L( SendMessage( hwndToolTip, TTM_ADDTOOL, ( WPARAM ) 0, ( LPARAM ) ( LPTOOLINFO ) & ti ) );
 
          SendMessage( hwndToolTip, TTM_ACTIVATE, ( WPARAM ) ( BOOL ) g_bIsToolTipActive, 0 );
 #ifdef UNICODE
@@ -466,21 +450,7 @@ HB_FUNC( INITTOOLTIPEX )
       InitCommonControlsEx( &icex );
 
       /* Create a tooltip */
-      hwndToolTip = CreateWindowEx
-         (
-            WS_EX_TOPMOST,
-            TOOLTIPS_CLASS,
-            NULL,
-            dwStyle,
-            CW_USEDEFAULT,
-            CW_USEDEFAULT,
-            CW_USEDEFAULT,
-            CW_USEDEFAULT,
-            hwndParent,
-            ( HMENU ) NULL,
-            GetInstance(),
-            NULL
-         );
+      hwndToolTip = CreateWindowEx( WS_EX_TOPMOST, TOOLTIPS_CLASS, NULL, dwStyle, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, hwndParent, ( HMENU ) NULL, GetInstance(), NULL );
 
       SetWindowPos( hwndToolTip, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE );
 
@@ -495,7 +465,7 @@ HB_FUNC( INITTOOLTIPEX )
       ti.lpszText = lpszText;
 
       // Associate the tooltip with the "tool" window.
-      SendMessage( hwndToolTip, TTM_ADDTOOL, 0, ( LPARAM ) ( LPTOOLINFO ) &ti );
+      SendMessage( hwndToolTip, TTM_ADDTOOL, 0, ( LPARAM ) ( LPTOOLINFO ) & ti );
 
       if( NULL != lpszTitle )
       {
@@ -608,7 +578,7 @@ HB_FUNC( TTM_GETMARGIN )
    {
       RECT  rect;
 
-      SendMessage( hwndToolTip, TTM_GETMARGIN, 0, ( LPARAM ) &rect );
+      SendMessage( hwndToolTip, TTM_GETMARGIN, 0, ( LPARAM ) & rect );
 
       hb_itemReturnRelease( Rect2Array( &rect ) );
    }
@@ -835,7 +805,7 @@ HB_FUNC( TTM_SETMARGIN )
 
       if( Array2Rect( hb_param( 2, HB_IT_ANY ), &rect ) )
       {
-         SendMessage( hwndToolTip, TTM_SETMARGIN, 0, ( LPARAM ) &rect );
+         SendMessage( hwndToolTip, TTM_SETMARGIN, 0, ( LPARAM ) & rect );
       }
       else
       {
@@ -1035,7 +1005,7 @@ HB_FUNC( TTM_TRACKACTIVATE )
       // TTM_TRACKACTIVATE is the message ID.
       // The WPARAM is a logical value indicating whether to activate or deactivate the tooltip.
       // The LPARAM is a pointer to the TOOLINFO structure.
-      SendMessage( hwndToolTip, TTM_TRACKACTIVATE, ( WPARAM ) hb_parl( 3 ), ( LPARAM ) ( LPTOOLINFO ) &ti );
+      SendMessage( hwndToolTip, TTM_TRACKACTIVATE, ( WPARAM ) hb_parl( 3 ), ( LPARAM ) ( LPTOOLINFO ) & ti );
    }
    else
    {
@@ -1179,7 +1149,7 @@ HB_FUNC( TTM_UPDATETIPTEXT )
          // TTM_UPDATETIPTEXT is the message ID.
          // The WPARAM is unused (set to 0).
          // The LPARAM is a pointer to the TOOLINFO structure.
-         SendMessage( hwndToolTip, TTM_UPDATETIPTEXT, 0, ( LPARAM ) ( LPTOOLINFO ) &ti );
+         SendMessage( hwndToolTip, TTM_UPDATETIPTEXT, 0, ( LPARAM ) ( LPTOOLINFO ) & ti );
 
          // Free the allocated memory for the Unicode string if UNICODE is defined.
 #ifdef UNICODE

@@ -92,17 +92,17 @@ HB_FUNC( INITPROGRESSBAR )
    InitCommonControlsEx( &i );
 
    // Set styles based on input parameters.
-   if( hb_parl( 9 ) )            // If the 9th parameter (vertical) is TRUE, make it vertical.
+   if( hb_parl( 9 ) )                     // If the 9th parameter (vertical) is TRUE, make it vertical.
    {
       Style |= PBS_VERTICAL;
    }
 
-   if( hb_parl( 10 ) )           // If the 10th parameter (smooth) is TRUE, make it smooth.
+   if( hb_parl( 10 ) )                    // If the 10th parameter (smooth) is TRUE, make it smooth.
    {
       Style |= PBS_SMOOTH;
    }
 
-   if( !hb_parl( 11 ) )          // If the 11th parameter (visible) is FALSE, make it visible by default.
+   if( !hb_parl( 11 ) )                   // If the 11th parameter (visible) is FALSE, make it visible by default.
    {
       Style |= WS_VISIBLE;
    }
@@ -110,14 +110,14 @@ HB_FUNC( INITPROGRESSBAR )
    // Create the progress bar window with the specified styles and parameters.
    hbutton = CreateWindowEx
       (
-         WS_EX_CLIENTEDGE,       // Extended window style with a client edge
-         PROGRESS_CLASS,         // Class name for a progress bar
-         0,                      // No window title
-         Style,                  // Window styles combined from above (WS_CHILD, PBS_VERTICAL, PBS_SMOOTH, WS_VISIBLE).
-         hb_parni( 3 ),          // X-coordinate
-         hb_parni( 4 ),          // Y-coordinate
-         hb_parni( 5 ),          // Width
-         hb_parni( 6 ),          // Height
+         WS_EX_CLIENTEDGE,                // Extended window style with a client edge
+         PROGRESS_CLASS,                  // Class name for a progress bar
+         0,             // No window title
+         Style,         // Window styles combined from above (WS_CHILD, PBS_VERTICAL, PBS_SMOOTH, WS_VISIBLE).
+         hb_parni( 3 ), // X-coordinate
+         hb_parni( 4 ), // Y-coordinate
+         hb_parni( 5 ), // Width
+         hb_parni( 6 ), // Height
          hmg_par_raw_HWND( 1 ),  // Handle to parent window
          hmg_par_raw_HMENU( 2 ), // Menu handle or identifier
          GetInstance(),          // Instance handle

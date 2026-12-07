@@ -165,6 +165,9 @@ FUNCTION _GetValue ( ControlName, ParentForm, Index )
    CASE T == "SPINNER"
       retval := GetSpinnerValue ( c [2] )
 
+   CASE T == "TOGGLE"
+      retval := _GetToggleValue ( ix )
+
    CASE T == "CHECKBOX"
       auxval := SendMessage ( c , BM_GETCHECK , 0 , 0 )
 
@@ -453,6 +456,9 @@ FUNCTION _SetValue ( ControlName, ParentForm, Value, index )
    CASE T == "SPINNER"
       Value := IFEMPTY ( Value, 0, Value )
       SetSpinnerValue ( c [2] , Value )
+
+   CASE T == "TOGGLE"
+      _SetToggleValue ( ix , Value )
 
    CASE T == "CHECKBOX"
       Value := iif( ISLOGICAL ( Value ), Value, NIL )
@@ -3770,25 +3776,19 @@ FUNCTION _ReleaseControl ( ControlName, ParentForm )
    CASE t == "SPINNER" .OR. t == "RADIOGROUP"
       AEval ( _HMG_aControlHandles [i], {|y| ReleaseControl ( y ) } )
 
-   CASE t == "MESSAGEBAR"
-      IF _IsControlDefined ( 'StatusBarKbd' , ParentForm )
-         x := GetControlIndex ( 'StatusBarKbd' , ParentForm )
-         ReleaseControl ( _HMG_aControlHandles [x] )
-         _EraseControl ( x , k )
+   CASE t == "TIMER"
+      IF _HMG_aControlEnabled [i]
+         KillTimer ( _HMG_aControlParentHandles [i] , _HMG_aControlIds [i] )
       ENDIF
 
+   CASE t == "MESSAGEBAR"
       IF _IsControlDefined ( 'StatusTimer' , ParentForm )
          x := GetControlIndex ( 'StatusTimer' , ParentForm )
-         ReleaseControl ( _HMG_aControlHandles [x] )
+         IF _HMG_aControlEnabled [x]
+            KillTimer ( _HMG_aControlParentHandles [x] , _HMG_aControlIds [x] )
+         ENDIF
          _EraseControl ( x , k )
       ENDIF
-
-      IF _IsControlDefined ( 'StatusKeyBrd' , ParentForm )
-         x := GetControlIndex ( 'StatusKeyBrd' , ParentForm )
-         ReleaseControl ( _HMG_aControlHandles [x] )
-         _EraseControl ( x , k )
-      ENDIF
-
       IF ( z := SendMessage( _HMG_aControlHandles [i], SB_GETPARTS, 0, 0 ) ) > 0
          FOR x := 1 TO z
             r := SendMessage( _HMG_aControlHandles [i], SB_GETICON, x - 1, 0 )
@@ -3962,6 +3962,8 @@ FUNCTION _EraseControl ( i, p )
 
    IF _HMG_aControlType [i] $ "OBUTTON" .AND. ;
       ! Empty( _HMG_aControlMiscData1 [i] ) .AND. IsHIcon( _HMG_aControlBrushHandle [i] )
+      DestroyIcon ( _HMG_aControlBrushHandle [i] )
+   ELSEIF _HMG_aControlType [i] $ "MENU,POPUP" .AND. IsHIcon( _HMG_aControlBrushHandle [i] )
       DestroyIcon ( _HMG_aControlBrushHandle [i] )
    ELSE
       DeleteObject ( _HMG_aControlBrushHandle [i] )
@@ -7967,6 +7969,9 @@ STATIC FUNCTION _SetFontColor ( ControlName , ParentForm , Value )
       _HMG_aControlFontColor [i] := Value
       RedrawWindowControlRect ( _HMG_aControlParentHandles [i], _HMG_aControlRow [i], _HMG_aControlCol [i], _HMG_aControlRow [i] + _HMG_aControlHeight [i] , _HMG_aControlCol [i] + _HMG_aControlWidth [i] )
 
+   CASE t == "TOGGLE"
+      _SetToggleColor ( i, 2, Value )
+
    CASE 'CHKLIST' $ t
       _HMG_aControlFontColor [i] := Value
       ChkList_SetColor ( c, Value, _HMG_aControlBkColor [i] )
@@ -8058,6 +8063,9 @@ STATIC FUNCTION _SetBackColor ( ControlName , ParentForm , Value )
    CASE t == 'IMAGE'
       _HMG_aControlSpacing [i] := iif( ISARRAY ( Value ), RGB ( Value [1], Value [2], Value [3] ), Value )
       _SetPicture ( ControlName, ParentForm, _HMG_aControlPicture [i] )
+
+   CASE t == "TOGGLE"
+      _SetToggleColor ( i, 1, Value )
 
    CASE 'CHKLIST' $ t
       _HMG_aControlBkColor [i] := Value
@@ -8543,9 +8551,12 @@ FUNCTION _GetId ( nMax )
 
    hb_default( @nMax, 65536 )  // If nMax is not provided, default it to 65536.
 
-   REPEAT  // Repeat the ID generation process until a unique ID is found.
-      // Generate a random number between 1 and nMax (inclusive).
+   REPEAT   // Repeat the ID generation process until a unique ID is found.
+      // Generate a random number between 100 and nMax (inclusive).
       nRetVal := Random ( nMax )
+      IF nRetVal < 100
+         LOOP
+      ENDIF
    UNTIL ( AScan ( _HMG_aControlIds, nRetVal ) <> 0 ) // Check if the generated ID already exists in the _HMG_aControlIds array.
 
 RETURN nRetVal

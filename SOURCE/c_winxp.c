@@ -49,7 +49,6 @@
     Copyright 2001-2021 Alexander S.Kresin <alex@kresin.ru>
 
  ---------------------------------------------------------------------------*/
-
 #include <mgdefs.h>     // Include application-specific definitions
 #include <hbapiitm.h>   // Include Harbour API item definitions
 
@@ -318,27 +317,8 @@ HRESULT WINAPI SetWindowTheme( HWND, LPCWSTR, LPCWSTR );
 typedef HTHEME ( WINAPI *fnOpenThemeData ) ( HWND hwnd, LPCWSTR pszClassList );
 typedef HRESULT ( WINAPI *fnCloseThemeData ) ( HTHEME hTheme );
 typedef HRESULT ( WINAPI *fnDrawThemeBackground ) ( HTHEME hTheme, HDC hdc, int iPartId, int iStateId, const RECT * pRect, const RECT * pClipRect );
-typedef HRESULT ( WINAPI *fnGetThemeBackgroundContentRect )
-   (
-      HTHEME hTheme,
-      HDC hdc,
-      int iPartId,
-      int iStateId,
-      const RECT * pBoundingRect,
-      RECT * pContentRect
-   );
-typedef HRESULT ( WINAPI *fnDrawThemeText )
-   (
-      HTHEME hTheme,
-      HDC hdc,
-      int iPartId,
-      int iStateId,
-      LPCWSTR pszText,
-      int iCharCount,
-      DWORD dwTextFlags,
-      DWORD dwTextFlags2,
-      const RECT * pRect
-   );
+typedef HRESULT ( WINAPI *fnGetThemeBackgroundContentRect ) ( HTHEME hTheme, HDC hdc, int iPartId, int iStateId, const RECT * pBoundingRect, RECT * pContentRect );
+typedef HRESULT ( WINAPI *fnDrawThemeText ) ( HTHEME hTheme, HDC hdc, int iPartId, int iStateId, LPCWSTR pszText, int iCharCount, DWORD dwTextFlags, DWORD dwTextFlags2, const RECT * pRect );
 typedef HRESULT ( WINAPI *fnHitTestThemeBackground )
    (
       HTHEME hTheme,
@@ -355,30 +335,9 @@ typedef BOOL ( WINAPI *fnIsAppThemed ) ( void );
 typedef COLORREF ( WINAPI *fnGetThemeSysColor ) ( HTHEME hTheme, int iColorId );
 typedef HRESULT ( WINAPI *fnGetThemeSysFont ) ( HTHEME hTheme, int iFontId, OUT LOGFONT * plf );
 typedef HRESULT ( WINAPI *fnDrawThemeIcon ) ( HTHEME hTheme, HDC hdc, int iPartId, int iStateId, const RECT * pRect, HIMAGELIST himl, int iImageIndex );
-typedef HRESULT ( WINAPI *fnGetThemeTextExtent )
-   (
-      HTHEME hTheme,
-      HDC hdc,
-      int iPartId,
-      int iStateId,
-      LPCWSTR pszText,
-      int iCharCount,
-      DWORD dwTextFlags,
-      const RECT * pRect,
-      OUT RECT * pExtent
-   );
+typedef HRESULT ( WINAPI *fnGetThemeTextExtent ) ( HTHEME hTheme, HDC hdc, int iPartId, int iStateId, LPCWSTR pszText, int iCharCount, DWORD dwTextFlags, const RECT * pRect, OUT RECT * pExtent );
 typedef HRESULT ( WINAPI *fnDrawThemeParentBackground ) ( HWND hwnd, HDC hdc, OPTIONAL RECT * prc );
-typedef HRESULT ( WINAPI *fnDrawThemeEdge )
-   (
-      HTHEME hTheme,
-      HDC hdc,
-      int iPartId,
-      int iStateId,
-      const RECT * pDestRect,
-      UINT uEdge,
-      UINT uFlags,
-      OPTIONAL OUT RECT * pContentRect
-   );
+typedef HRESULT ( WINAPI *fnDrawThemeEdge ) ( HTHEME hTheme, HDC hdc, int iPartId, int iStateId, const RECT * pDestRect, UINT uEdge, UINT uFlags, OPTIONAL OUT RECT * pContentRect );
 typedef HRESULT ( WINAPI *fnGetThemeRect ) ( HTHEME hTheme, int iPartId, int iStateId, int iPropId, RECT * pPoint );
 typedef HRESULT ( WINAPI *fnGetThemePartSize ) ( HTHEME hTheme, HDC hdc, int iPartId, int iStateId, RECT * prc, enum THEMESIZE eSize, SIZE * psz );
 typedef void ( WINAPI *fnSetThemeAppProperties ) ( DWORD dwFlags );
@@ -668,7 +627,7 @@ HB_FUNC( DRAWTHEMEPARENTBACKGROUND )
 {
    HRESULT  nRet = S_FALSE;
    HWND     hWnd = hmg_par_raw_HWND( 1 );
-   HDC      hDC  = hmg_par_raw_HDC( 2 );
+   HDC      hDC = hmg_par_raw_HDC( 2 );
    RECT     pRect;
 
    // Convert array parameter to RECT structure if provided

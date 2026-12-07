@@ -48,6 +48,9 @@ FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
 #include "i_winuser.ch"
 #include "minigui.ch"
 
+// PNG renderer retains per-pixel alpha on the painted button background.
+#define DrawGlyph PNGDrawGlyph
+
 #define BP_PUSHBUTTON 1
 #define PBS_NORMAL    1
 #define PBS_HOT       2
@@ -82,7 +85,8 @@ FUNCTION _DefineOwnerButton( ControlName, ParentForm, x, y, Caption, ProcedureNa
       image, tooltip, gotfocus, lostfocus, flat, notrans, HelpId, invisible, notabstop, ;
       default, icon, fontname, fontsize, bold, italic, underline, strikeout, lvertical, ;
       lefttext, uptext, aRGB_bk, aRGB_font, lnohotlight, lnoxpstyle, ladjust, handcursor, ;
-      imagewidth, imageheight, aGradInfo, lhorizontal, bInit, cKey )
+      imagewidth, imageheight, aGradInfo, lhorizontal, bInit, cKey, ;
+      nRadius, cHoverIcon, aBackColors, aTextColors, aBorderColors, aFocusColor, nBorderWidth )
 *-----------------------------------------------------------------------------*
    LOCAL ControlHandle, FontHandle, aRet, aBmp, cParentForm, cPicture, mVar, k
    LOCAL ow := NIL, oc := NIL
@@ -283,6 +287,9 @@ FUNCTION _DefineOwnerButton( ControlName, ParentForm, x, y, Caption, ProcedureNa
 #endif
    ENDIF
 
+   // Attach the extension after native creation and before the original ON INIT.
+   bInit := ButtonExGdipInitBlock( nRadius, cHoverIcon, aBackColors, aTextColors, ;
+      aBorderColors, aFocusColor, nBorderWidth, bInit )
    Do_ControlEventProcedure( bInit, k, ow, oc )
    _SetHotKeyByName( cParentForm, cKey, ProcedureName )
 

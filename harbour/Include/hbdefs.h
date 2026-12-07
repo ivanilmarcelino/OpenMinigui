@@ -153,6 +153,13 @@
 #  define HB_ARCH_16BIT
 #endif
 
+/* HB_LONG_LONG_OFF means that 64-bit integer type is not supported, when
+ * long is 64-bit then such type always exists and it's used instead of
+ * 'long long' so HB_LONG_LONG_OFF is meaningless */
+#if defined( HB_LONG_LONG_OFF ) && defined( HB_ARCH_64BIT )
+#  undef HB_LONG_LONG_OFF
+#endif
+
 /* Native Harbour types */
 
 #ifndef HB_LONG_LONG_OFF
@@ -468,8 +475,14 @@ typedef HB_MAXUINT   HB_VMMAXUINT;
 
 typedef HB_U32       HB_SYMCNT;
 
+/* NOTE: upper limits of HB_DBL_LIM_LONG() and HB_DBL_LIM_INT64() are
+ *       checked using negated minimal value because maximal value may
+ *       not be exactly representable as HB_MAXDBL, e.g. when it is double
+ *       then ( double ) INT64_MAX == 2^63 and such value cannot be converted
+ *       to 64-bit integer, minimal value is power of 2 so it's always exact
+ */
 #define HB_DBL_LIM_INT(d)     ( HB_VMINT_MIN <= (d) && (d) <= HB_VMINT_MAX )
-#define HB_DBL_LIM_LONG(d)    ( (HB_MAXDBL) HB_VMLONG_MIN <= (HB_MAXDBL) (d) && (HB_MAXDBL) (d) <= (HB_MAXDBL) HB_VMLONG_MAX )
+#define HB_DBL_LIM_LONG(d)    ( (HB_MAXDBL) HB_VMLONG_MIN <= (HB_MAXDBL) (d) && (HB_MAXDBL) (d) < -( (HB_MAXDBL) HB_VMLONG_MIN ) )
 #define HB_LIM_INT(l)         ( HB_VMINT_MIN <= (l) && (l) <= HB_VMINT_MAX )
 #define HB_LIM_LONG(l)        ( HB_VMLONG_MIN <= (l) && (l) <= HB_VMLONG_MAX )
 
@@ -477,7 +490,7 @@ typedef HB_U32       HB_SYMCNT;
 #define HB_DBL_LIM_INT16(d)   ( INT16_MIN <= (d) && (d) <= INT16_MAX )
 #define HB_DBL_LIM_INT24(d)   ( INT24_MIN <= (d) && (d) <= INT24_MAX )
 #define HB_DBL_LIM_INT32(d)   ( INT32_MIN <= (d) && (d) <= INT32_MAX )
-#define HB_DBL_LIM_INT64(d)   ( (HB_MAXDBL) INT64_MIN <= (HB_MAXDBL) (d) && (HB_MAXDBL) (d) <= (HB_MAXDBL) INT64_MAX )
+#define HB_DBL_LIM_INT64(d)   ( (HB_MAXDBL) INT64_MIN <= (HB_MAXDBL) (d) && (HB_MAXDBL) (d) < -( (HB_MAXDBL) INT64_MIN ) )
 #define HB_LIM_INT8(l)        ( -128 <= (l) && (l) <= 127 )
 #define HB_LIM_INT16(l)       ( INT16_MIN <= (l) && (l) <= INT16_MAX )
 #define HB_LIM_INT24(l)       ( INT24_MIN <= (l) && (l) <= INT24_MAX )
@@ -504,19 +517,28 @@ typedef HB_U32       HB_SYMCNT;
 #     define HB_ULL( num )          num
 #  endif
 #elif defined( _MSC_VER )
-#  define HB_LL( num )           num
-#  define HB_ULL( num )          num
+#  if _MSC_VER >= 1200
+#     define HB_LL( num )           num##i64
+#     define HB_ULL( num )          num##ui64
+#  else
+#     define HB_LL( num )           num
+#     define HB_ULL( num )          num
+#  endif
 #else
 #  define HB_LL( num )           num##LL
 #  define HB_ULL( num )          num##ULL
 #endif
 
-#if LONGLONG_MAX < LONG_MAX
-   #if defined( __WATCOMC__ )
-      #error "Your Watcom C can't preprocess 64-bit constants, use HB_USER_CFLAGS=-za99 or upgrade/downgrade"
-   #else
-      #error "Your C compiler wrongly preprocess 64-bit constants"
-   #endif
+/* HB_LONG_LONG_OFF means that 'long long' type is not used so its limits
+   are not checked */
+#if ! defined( HB_LONG_LONG_OFF )
+# if LONGLONG_MAX < LONG_MAX
+#  if defined( __WATCOMC__ )
+#     error "Your Watcom C can't preprocess 64-bit constants, use HB_USER_CFLAGS=-za99, upgrade/downgrade or use -DHB_LONG_LONG_OFF to disable 64-bit"
+#  else
+#     error "Your C compiler wrongly preprocess 64-bit constants"
+#  endif
+# endif
 #endif
 
 /* HB_*_EXPLENGTH() macros are used by HVM to set the size of
@@ -771,14 +793,16 @@ typedef HB_U32 HB_FATTR;
 #  define HB_PFS  "l"
 #endif
 
-#define HB_SWAP_UINT64( w )      ( ( HB_U64 ) ( ( ( ( HB_U64 ) ( w ) & HB_LL( 0x00000000000000FF ) ) << 56 ) | \
-                                                ( ( ( HB_U64 ) ( w ) & HB_LL( 0x000000000000FF00 ) ) << 40 ) | \
-                                                ( ( ( HB_U64 ) ( w ) & HB_LL( 0x0000000000FF0000 ) ) << 24 ) | \
-                                                ( ( ( HB_U64 ) ( w ) & HB_LL( 0x00000000FF000000 ) ) <<  8 ) | \
-                                                ( ( ( HB_U64 ) ( w ) & HB_LL( 0x000000FF00000000 ) ) >>  8 ) | \
-                                                ( ( ( HB_U64 ) ( w ) & HB_LL( 0x0000FF0000000000 ) ) >> 24 ) | \
-                                                ( ( ( HB_U64 ) ( w ) & HB_LL( 0x00FF000000000000 ) ) >> 40 ) | \
-                                                ( ( ( HB_U64 ) ( w ) & HB_LL( 0xFF00000000000000 ) ) >> 56 ) ) )
+#if ! defined( HB_LONG_LONG_OFF )
+# define HB_SWAP_UINT64( w )      ( ( HB_U64 ) ( ( ( ( HB_U64 ) ( w ) & HB_LL( 0x00000000000000FF ) ) << 56 ) | \
+                                                 ( ( ( HB_U64 ) ( w ) & HB_LL( 0x000000000000FF00 ) ) << 40 ) | \
+                                                 ( ( ( HB_U64 ) ( w ) & HB_LL( 0x0000000000FF0000 ) ) << 24 ) | \
+                                                 ( ( ( HB_U64 ) ( w ) & HB_LL( 0x00000000FF000000 ) ) <<  8 ) | \
+                                                 ( ( ( HB_U64 ) ( w ) & HB_LL( 0x000000FF00000000 ) ) >>  8 ) | \
+                                                 ( ( ( HB_U64 ) ( w ) & HB_LL( 0x0000FF0000000000 ) ) >> 24 ) | \
+                                                 ( ( ( HB_U64 ) ( w ) & HB_LL( 0x00FF000000000000 ) ) >> 40 ) | \
+                                                 ( ( ( HB_U64 ) ( w ) & HB_LL( 0xFF00000000000000 ) ) >> 56 ) ) )
+#endif
 
 /*
  * on some machines it's not safe to directly access pointers stored
@@ -1490,6 +1514,9 @@ typedef HB_U32 HB_FATTR;
    #define HB_GET_LE_UINT64( p )       hb_get_le_uint64( ( const HB_BYTE * ) ( p ) )
    #define HB_PUT_LE_UINT64( p, d )    hb_put_le_uint64( ( HB_BYTE * ) ( p ), \
                                                          ( double ) ( d ) )
+   #undef HB_GET_BE_UINT64
+   #define HB_GET_BE_UINT64( p )       ( ( double ) HB_GET_BE_UINT32( p ) * 4294967296.0 + \
+                                         ( double ) HB_GET_BE_UINT32( ( const HB_BYTE * ) ( p ) + 4 ) )
    #define HB_PCODE_MKLONGLONG( p )    ( ( double ) HB_GET_LE_INT64( p ) )
    #define HB_PCODE_MKULONGLONG( p )   ( ( double ) HB_GET_LE_UINT64( p ) )
    #define HB_DBL_LIM_INT64( d )       ( ( HB_MAXDBL ) -UINT64_MAXDBL / 2 - 1 <= \

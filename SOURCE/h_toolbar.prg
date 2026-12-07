@@ -84,6 +84,8 @@ FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
  *   hotimagelst   (Numeric|Character) Handle or name of the hot/hover image list.
  *   wrap          (Logical) Enables text/button wrapping across multiple lines when .T.
  *   custom        (Logical) Enables custom toolbar configuration options when .T.
+ *   nIconW        (Numeric) Optional icon width for TOOLBAREX (ICONSIZE).
+ *   nIconH        (Numeric) Optional icon height for TOOLBAREX (ICONSIZE).
  *
  * Return Value:
  *   Numeric - Windows handle (HWND) of the newly created toolbar control.
@@ -93,7 +95,7 @@ FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
  *   Creates a dynamic public reference variable named '_<ParentForm>_<ControlName>'.
  *   Updates active global state variables (_HMG_ActiveToolBarCaption, _HMG_ActiveToolBarBreak, etc.).
  */
-FUNCTION _DefineToolBar ( ControlName, ParentForm, x, y, caption, ProcedureName, w, h, fontname, fontsize, tooltip, flat, bottom, righttext, break, bold, italic, underline, strikeout, border, mixedbuttons, rows, tbsize, imagelst, hotimagelst, wrap, custom )
+FUNCTION _DefineToolBar ( ControlName, ParentForm, x, y, caption, ProcedureName, w, h, fontname, fontsize, tooltip, flat, bottom, righttext, break, bold, italic, underline, strikeout, border, mixedbuttons, rows, tbsize, imagelst, hotimagelst, wrap, custom, nIconW, nIconH )
    LOCAL FontHandle , ControlHandle
    LOCAL cParentForm
    LOCAL mVar
@@ -136,8 +138,10 @@ FUNCTION _DefineToolBar ( ControlName, ParentForm, x, y, caption, ProcedureName,
    _HMG_ActiveToolBarCaption := Caption
 
    // Instantiate native Windows toolbar using extended or standard initializer
+   // ICONSIZE (nIconW / nIconH) is forwarded only to the EX path (params 18 & 19)
    IF _HMG_ActiveToolBarExtend
-      ControlHandle := InitToolBarEx ( ParentForm, Caption, id, 0, 0, w, h, "" , 0 , flat , bottom , righttext , _HMG_ActiveSplitBox , border , mixedbuttons , wrap, custom )
+      ControlHandle := InitToolBarEx ( ParentForm, Caption, id, 0, 0, w, h, "" , 0 , flat , bottom , righttext , _HMG_ActiveSplitBox , border , mixedbuttons , wrap, custom, ;
+            hb_defaultValue( nIconW, 0 ), hb_defaultValue( nIconH, 0 ) )
    ELSE
       ControlHandle := InitToolBar ( ParentForm, Caption, id, 0, 0, w, h, "" , 0 , flat , bottom , righttext , _HMG_ActiveSplitBox , border , wrap, custom )
    ENDIF
@@ -360,7 +364,8 @@ FUNCTION _DefineToolButton ( ControlName, ParentControl, x, y, Caption, Procedur
    hb_default( @notrans, .F. )
 
    // Generate blank placeholder image if image file/resource is invalid
-   IF ! Empty ( image ) .AND. Empty ( BmpSize( image ) [1] )
+   // (skip the check when the picture is a real icon)
+   IF ! Empty ( image ) .AND. ! ToolBarIsIcon( image ) .AND. Empty ( BmpSize( image ) [1] )
       image := _GetDummyImage()
    ENDIF
 
@@ -587,7 +592,8 @@ RETURN Nil
 
 /*
  * Routine: _BeginToolBarEx
- * Purpose: Initiates an extended toolbar definition block supporting image lists and multi-row buttons.
+ * Purpose: Initiates an extended toolbar definition block supporting image lists,
+ *          multi-row buttons and ICONSIZE.
  *
  * Parameters:
  *   name          (Character) Control name assigned to the toolbar.
@@ -617,6 +623,8 @@ RETURN Nil
  *   hotimagelst   (Numeric|Character) Hot/hover image list handle or control name.
  *   wrap          (Logical) Enables multi-line button wrapping when .T.
  *   custom        (Logical) Enables interactive customization features when .T.
+ *   nIconW        (Numeric) Optional icon width (ICONSIZE clause).
+ *   nIconH        (Numeric) Optional icon height (ICONSIZE clause).
  *
  * Return Value:
  *   NIL
@@ -625,7 +633,7 @@ RETURN Nil
  *   Sets global toolbar state flags _HMG_ToolBarActive and _HMG_ActiveToolBarExtend to .T.
  *   Delegates toolbar instantiation to _DefineToolBar().
  */
-FUNCTION _BeginToolBarEx( name, parent, row, col, w, h, caption, ProcedureName, fontname, fontsize, tooltip, flat, bottom, righttext, break, bold, italic, underline, strikeout, border , mixedbuttons , rows , tbsize, imagelst , hotimagelst , wrap, custom )
+FUNCTION _BeginToolBarEx( name, parent, row, col, w, h, caption, ProcedureName, fontname, fontsize, tooltip, flat, bottom, righttext, break, bold, italic, underline, strikeout, border , mixedbuttons , rows , tbsize, imagelst , hotimagelst , wrap, custom, nIconW, nIconH )
 
    _HMG_ToolBarActive       := .T.
    _HMG_ActiveToolBarExtend := .T.
@@ -653,6 +661,8 @@ FUNCTION _BeginToolBarEx( name, parent, row, col, w, h, caption, ProcedureName, 
    hb_default( @rows, 1 )
    hb_default( @tbsize, 0 )
    hb_default( @wrap, .F. )
+   hb_default( @nIconW, 0 )
+   hb_default( @nIconH, 0 )
 
    // Resolve image list handle if passed by control name string
    IF imagelst != NIL
@@ -680,7 +690,7 @@ FUNCTION _BeginToolBarEx( name, parent, row, col, w, h, caption, ProcedureName, 
 
    _HMG_ActiveToolBarName := name
 
-   _DefineToolBar ( name , parent , col , row , caption , ProcedureName , w , h , fontname , fontsize , tooltip , flat , bottom , righttext , break , bold , italic , underline , strikeout , border , mixedbuttons , rows , tbsize, imagelst , hotimagelst , wrap, custom )
+   _DefineToolBar ( name , parent , col , row , caption , ProcedureName , w , h , fontname , fontsize , tooltip , flat , bottom , righttext , break , bold , italic , underline , strikeout , border , mixedbuttons , rows , tbsize, imagelst , hotimagelst , wrap, custom, nIconW, nIconH )
 
 RETURN Nil
 

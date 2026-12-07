@@ -45,7 +45,6 @@
     "HWGUI"
     Copyright 2001-2021 Alexander S.Kresin <alex@kresin.ru>
  */
-
 #include <mgdefs.h>           // Include Minigui framework definitions
 #include <commctrl.h>         // Include common controls library for Windows
 
@@ -57,6 +56,7 @@
 
 // Function prototypes
 #ifdef UNICODE
+
 // Prototype for a function to convert ANSI strings to wide strings (Unicode)
 LPWSTR      AnsiToWide( LPCSTR );
 #endif

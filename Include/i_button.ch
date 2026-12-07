@@ -42,8 +42,7 @@
 
 	"HWGUI"
   	Copyright 2001-2021 Alexander S.Kresin <alex@kresin.ru>
-
----------------------------------------------------------------------------*/
+ ---------------------------------------------------------------------------*/
 
 #xcommand @ <row>,<col> BUTTON <name> ;
       [ ID <nId> ] ;
@@ -173,7 +172,6 @@
 		<.flat.>, <.notrans.>, <helpid>, <.invisible.>, <.notabstop.>, ;
 		<.default.>, <icon>, <.extract.>, <idx>, <.noxpstyle.>, , <nId> )
 
-
 #xcommand @ <row>,<col> BUTTONEX <name> ;
       [ <dummy1: OF, PARENT> <parent> ] ;
       [ CAPTION <caption> ] ;
@@ -210,6 +208,13 @@
       [ <invisible: INVISIBLE> ] ;
       [ <default: DEFAULT> ] ;
       [ ON INIT <bInit> ] ;
+      [ RADIUS <radius> ] ;
+      [ HOVERICON <hovericon> ] ;
+      [ BACKCOLORS <backcolors> ] ;
+      [ TEXTCOLORS <textcolors> ] ;
+      [ BORDERCOLORS <bordercolors> ] ;
+      [ FOCUSCOLOR <focuscolor> ] ;
+      [ BORDERWIDTH <borderwidth> ] ;
    =>;
    _DefineOwnerButton ( <(name)>, <(parent)>, <col>, <row>, <caption>, <{action}>, ;
 		<w>, <h>, <bitmap>, <tooltip>, <{gotfocus}>, <{lostfocus}>, <.flat.>, ;
@@ -217,4 +222,50 @@
 		<font>, <size>, <.bold.>, <.italic.>, <.underline.>, <.strikeout.>, ;
 		<.vertical.>, <.lefttext.>, <.uptext.>, [ <backcolor> ], [ <fontcolor> ], ;
 		<.nohotlight.>, <.noxpstyle.>, <.adjust.>, <.handcursor.>, ;
-		<imagewidth>, <imageheight>, <aGradInfo>, <.horizontal.>, <bInit>, <"key"> )
+		<imagewidth>, <imageheight>, <aGradInfo>, <.horizontal.>, <bInit>, <"key">, ;
+		<radius>, <hovericon>, <backcolors>, <textcolors>, <bordercolors>, ;
+		<focuscolor>, <borderwidth> )
+
+#xcommand @ <row>,<col> BUTTONEX <name> ;
+      [ <parentkey: OF, PARENT> <parent> ] ;
+      [ CAPTION <caption> ] ;
+      [ ICON <icon> ] ;
+      [ <vertical: VERTICAL> ] ;
+      [ WIDTH <width> ] ;
+      [ HEIGHT <height> ] ;
+      [ FONT <font> ] ;
+      [ SIZE <size> ] ;
+      [ <bold: BOLD> ] ;
+      [ <italic: ITALIC> ] ;
+      [ <underline: UNDERLINE> ] ;
+      [ <strikeout: STRIKEOUT> ] ;
+      [ TOOLTIP <tooltip> ] ;
+      [ BACKCOLOR <backcolor> ] ;
+      [ FONTCOLOR <fontcolor> ] ;
+      [ <hoverkey: ON GOTFOCUS, ON MOUSEHOVER> <gotfocus> ] ;
+      [ <leavekey: ON LOSTFOCUS, ON MOUSELEAVE> <lostfocus> ] ;
+      [ <handcursor: HANDCURSOR> ] ;
+      [ <notabstop: NOTABSTOP> ] ;
+      [ HELPID <helpid> ] ;
+      [ HOTKEY <key> ] ;
+      [ <invisible: INVISIBLE> ] ;
+      [ <default: DEFAULT> ] ;
+      [ ON INIT <init> ] ;
+      [ RADIUS <radius> ] ;
+      [ HOVERICON <hovericon> ] ;
+      [ RIGHTICON <righticon> ] ;
+      [ BACKCOLORS <backcolors> ] ;
+      [ TEXTCOLORS <textcolors> ] ;
+      [ BORDERCOLORS <bordercolors> ] ;
+      [ FOCUSCOLOR <focuscolor> ] ;
+      [ BORDERWIDTH <borderwidth> ] ;
+      [ <actionkey: ACTION, ON CLICK, ONCLICK> <action> ] ;
+   => ;
+   _DefineOwnerButton( <(name)>, <(parent)>, <col>, <row>, <caption>, <{action}>, ;
+      <width>, <height>, NIL, <tooltip>, <{gotfocus}>, <{lostfocus}>, .F., ;
+      .F., <helpid>, <.invisible.>, <.notabstop.>, <.default.>, <icon>, ;
+      <font>, <size>, <.bold.>, <.italic.>, <.underline.>, <.strikeout.>, ;
+      <.vertical.>, .F., .F., <backcolor>, <fontcolor>, ;
+      .F., .F., .F., <.handcursor.>, NIL, NIL, NIL, .F., ;
+      ButtonExGdipInitBlock( <radius>, <hovericon>, <backcolors>, <textcolors>, ;
+         <bordercolors>, <focuscolor>, <borderwidth>, <init>, <righticon> ), <"key"> )

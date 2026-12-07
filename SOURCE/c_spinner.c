@@ -45,19 +45,19 @@
 
 ---------------------------------------------------------------------------*/
 #define _WIN32_IE 0x0501   // Set minimum required version of Internet Explorer (needed for some common controls)
-
 #include <mgdefs.h>
 #include <commctrl.h>
 
 #if ( defined( __BORLANDC__ ) && __BORLANDC__ < 1410 )
-   // Define edit control class name for older versions of Borland C++
-   #define WC_EDIT   "Edit"
+
+// Define edit control class name for older versions of Borland C++
+#define WC_EDIT   "Edit"
 #endif
 #include "hbvm.h"
 
 // Ensure support for the ICC_STANDARD_CLASSES flag in older compilers
 #if ( defined( __BORLANDC__ ) && __BORLANDC__ < 1410 ) || defined( __XCC__ )
-   #define ICC_STANDARD_CLASSES  0x00004000
+#define ICC_STANDARD_CLASSES  0x00004000
 #endif
 
 // Forward declarations
@@ -118,7 +118,7 @@ HB_FUNC( INITSPINNER )
    // Create the "buddy" edit control for numeric input
    hedit = CreateWindowEx
       (
-         WS_EX_CLIENTEDGE,       // Extended style for edit control
+         WS_EX_CLIENTEDGE,                   // Extended style for edit control
          WC_EDIT,                // Edit control class name
          NULL,                   // No initial text
          Style1,                 // Defined styles for the edit control
@@ -143,14 +143,14 @@ HB_FUNC( INITSPINNER )
          UPDOWN_CLASS,           // Up-down control class name
          NULL,                   // No initial text
          Style2,                 // Defined styles for the up-down control
-         0,                      // X-coordinate (auto-aligns with buddy)
-         0,                      // Y-coordinate
-         0,                      // Width (auto-sizes to fit buddy)
-         0,                      // Height
-         hwnd,                   // Parent window handle
-         ( HMENU ) NULL,         // No menu handle
-         GetInstance(),          // Application instance
-         NULL                    // No additional parameters
+         0,                   // X-coordinate (auto-aligns with buddy)
+         0,                   // Y-coordinate
+         0,                   // Width (auto-sizes to fit buddy)
+         0,                   // Height
+         hwnd,                // Parent window handle
+         ( HMENU ) NULL,      // No menu handle
+         GetInstance(),       // Application instance
+         NULL                 // No additional parameters
       );
 
    // Associate the edit control with the up-down control (buddy relationship)

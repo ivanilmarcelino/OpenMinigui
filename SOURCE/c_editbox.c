@@ -95,19 +95,19 @@ HINSTANCE               GetInstance( void );
 HB_FUNC( INITEDITBOX )
 {
    // Extract parameters from the Harbour Virtual Machine stack into C variables.
-   HWND     hWndParent  = hmg_par_raw_HWND( 1 );
-   HMENU    hMenu       = hmg_par_raw_HMENU( 2 );
-   int      nX          = hb_parni( 3 );
-   int      nY          = hb_parni( 4 );
-   int      nWidth      = hb_parni( 5 );
-   int      nHeight     = hb_parni( 6 );
-   BOOL     bNoEdge     = hb_parl( 8 );
-   WPARAM   nMaxChars   = ( WPARAM ) hb_parni( 9 );
-   BOOL     bReadOnly   = hb_parl( 10 );
-   BOOL     bNotVisible = hb_parl( 11 );  
-   BOOL     bNoTabStop  = hb_parl( 12 );   
-   BOOL     bNoVScroll  = hb_parl( 13 );   
-   BOOL     bNoHScroll  = hb_parl( 14 );   
+   HWND     hWndParent = hmg_par_raw_HWND( 1 );
+   HMENU    hMenu = hmg_par_raw_HMENU( 2 );
+   int      nX = hb_parni( 3 );
+   int      nY = hb_parni( 4 );
+   int      nWidth = hb_parni( 5 );
+   int      nHeight = hb_parni( 6 );
+   BOOL     bNoEdge = hb_parl( 8 );
+   WPARAM   nMaxChars = ( WPARAM ) hb_parni( 9 );
+   BOOL     bReadOnly = hb_parl( 10 );
+   BOOL     bNotVisible = hb_parl( 11 );
+   BOOL     bNoTabStop = hb_parl( 12 );
+   BOOL     bNoVScroll = hb_parl( 13 );
+   BOOL     bNoHScroll = hb_parl( 14 );
    HWND     hWndEdit;
 
    /* 
@@ -118,7 +118,7 @@ HB_FUNC( INITEDITBOX )
         triggering the default button of the parent dialog.
    */
    DWORD    dwStyle = WS_CHILD | ES_MULTILINE | ES_WANTRETURN;
-   
+
    /* 
       Extended Style: WS_EX_CLIENTEDGE provides the standard 3D sunken border.
       We only apply it if the user hasn't explicitly requested 'NoEdge'.
@@ -167,17 +167,7 @@ HB_FUNC( INITEDITBOX )
    /* 
       Create the Win32 Window using CreateWindowEx to support the extended border style.
    */
-   hWndEdit = CreateWindowEx( 
-      dwExStyle, 
-      WC_EDIT, 
-      TEXT( "" ), 
-      dwStyle, 
-      nX, nY, nWidth, nHeight, 
-      hWndParent, 
-      hMenu, 
-      GetInstance(), 
-      NULL 
-   );
+   hWndEdit = CreateWindowEx( dwExStyle, WC_EDIT, TEXT( "" ), dwStyle, nX, nY, nWidth, nHeight, hWndParent, hMenu, GetInstance(), NULL );
 
    if( hWndEdit )
    {

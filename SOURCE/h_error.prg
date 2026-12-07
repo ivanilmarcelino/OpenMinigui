@@ -159,7 +159,7 @@ FUNCTION MiniGuiVersion( nVersion )
    LOCAL cVersion
    
    // Define the base version string.
-   #define MG_VERSION "Harbour MiniGUI Extended Edition 26.10.0 ("
+   #define MG_VERSION "Harbour MiniGUI Extended Edition 26.12.1 ("
    
 #ifndef __XHARBOUR__
    // Use Harbour's native version function to detect 32-bit vs 64-bit builds.

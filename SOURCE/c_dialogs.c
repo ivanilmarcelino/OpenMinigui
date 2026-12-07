@@ -43,7 +43,6 @@
     "HWGUI"
     Copyright 2001-2021 Alexander S.Kresin <alex@kresin.ru>
  ---------------------------------------------------------------------------*/
-
 #define _WIN32_IE 0x0501
 #undef _WIN32_WINNT
 #define _WIN32_WINNT 0x0500
@@ -105,6 +104,7 @@ HB_FUNC( CHOOSEFONT )
       lstrcpyW( lf.lfFaceName, pWStr );
       hb_xfree( pWStr );
    }
+
 #else
    lstrcpy( lf.lfFaceName, hb_parc( 1 ) );
 #endif

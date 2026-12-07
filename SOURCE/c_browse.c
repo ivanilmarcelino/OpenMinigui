@@ -99,14 +99,14 @@ HB_FUNC( INITBROWSE )
    nY = hb_parni( 4 );
    nW = hb_parni( 5 );
    nH = hb_parni( 6 );
-   lTabStop = !hb_parl( 7 ); // Logic is inverted based on HMG's internal parameter passing
+   lTabStop = !hb_parl( 7 );  // Logic is inverted based on HMG's internal parameter passing
 
    // Ensure the ListView common control class is initialized within the process
    icex.dwSize = sizeof( INITCOMMONCONTROLSEX );
    icex.dwICC = ICC_LISTVIEW_CLASSES;
    InitCommonControlsEx( &icex );
 
-   // Define base styles: 
+   // Define base styles:
    // LVS_REPORT: Required for grid-like multi-column display.
    // LVS_SINGLESEL: Restricts selection to one row at a time.
    // LVS_SHOWSELALWAYS: Selection remains visible even when control loses focus.
@@ -146,13 +146,13 @@ LRESULT APIENTRY SubClassFunc( HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPara
       {
          // Simulate a physical Up Arrow key press to move selection up
          keybd_event( VK_UP, 0, 0, 0 );
-         keybd_event( VK_UP, 0, KEYEVENTF_KEYUP, 0 ); // Release UP key
+         keybd_event( VK_UP, 0, KEYEVENTF_KEYUP, 0 );    // Release UP key
       }
       else
       {
          // Simulate a physical Down Arrow key press to move selection down
          keybd_event( VK_DOWN, 0, 0, 0 );
-         keybd_event( VK_DOWN, 0, KEYEVENTF_KEYUP, 0 ); // Release DOWN key
+         keybd_event( VK_DOWN, 0, KEYEVENTF_KEYUP, 0 );  // Release DOWN key
       }
 
       // IMPORTANT: We return 0 to consume the message.
@@ -283,6 +283,7 @@ HB_FUNC( SETSCROLLINFO )
    ZeroMemory( &si, sizeof( si ) );
 
    si.cbSize = sizeof( SCROLLINFO );
+
    // SIF_PAGE: Set thumb size, SIF_POS: Set position, SIF_RANGE: Set min/max
    si.fMask = SIF_PAGE | SIF_POS | SIF_RANGE;
    si.nMin = 1;

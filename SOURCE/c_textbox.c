@@ -404,10 +404,10 @@ LRESULT CALLBACK OwnEditProc( HWND hButton, UINT Msg, WPARAM wParam, LPARAM lPar
             hb_vmPushSymbol( pSymbol );   // Push symbol for the Harbour function
             hb_vmPushNil();               // Push Nil for the object instance
             hb_vmPushNumInt( ( HB_PTRUINT ) hButton );   // Push button handle
-            hb_vmPushLong( Msg );         // Push message
-            hb_vmPushNumInt( wParam );    // Push WPARAM
-            hb_vmPushNumInt( lParam );    // Push LPARAM
-            hb_vmDo( 4 );                 // Call the Harbour function
+            hb_vmPushLong( Msg );      // Push message
+            hb_vmPushNumInt( wParam ); // Push WPARAM
+            hb_vmPushNumInt( lParam ); // Push LPARAM
+            hb_vmDo( 4 );              // Call the Harbour function
          }
 
          // Retrieve the result and decide whether to return it or call original procedure

@@ -760,13 +760,7 @@ VOID WINAPI FLD_FolderInit( HWND hWndDlg, FLDHDRINFO *pFhi )
 
    if( pFhi->hwndTab == NULL )
    {
-      MessageBox
-      (
-         NULL,
-         TEXT( "Tab Control for Folder could not be created" ),
-         TEXT( "Error" ),
-         MB_OK | MB_ICONERROR | MB_DEFBUTTON1 | MB_APPLMODAL | MB_SETFOREGROUND
-      );
+      MessageBox( NULL, TEXT( "Tab Control for Folder could not be created" ), TEXT( "Error" ), MB_OK | MB_ICONERROR | MB_DEFBUTTON1 | MB_APPLMODAL | MB_SETFOREGROUND );
    }
 
    tie.mask = TCIF_TEXT | TCIF_IMAGE;
@@ -1302,7 +1296,7 @@ static BOOL FLD_DoCommand( HWND hWndDlg, WORD wID )
                fpi = ( FLDPAGEINFO * ) hfpi[pFhi->active_page];
                hwndPage = fpi->hwndPage;
 
-               SendMessage( hwndPage, WM_NOTIFY, 0, ( LPARAM ) &fln );
+               SendMessage( hwndPage, WM_NOTIFY, 0, ( LPARAM ) & fln );
             }
             break;
          }
@@ -1350,7 +1344,7 @@ static BOOL FLD_Apply( HWND hWndDlg, LPARAM lParam )
    fpi = ( FLDPAGEINFO * ) hfpi[pFhi->active_page];
    hwndPage = fpi->hwndPage;
 
-   if( SendMessage( hwndPage, WM_NOTIFY, 0, ( LPARAM ) &fln ) != FALSE )
+   if( SendMessage( hwndPage, WM_NOTIFY, 0, ( LPARAM ) & fln ) != FALSE )
    {
       return FALSE;
    }
@@ -1366,7 +1360,7 @@ static BOOL FLD_Apply( HWND hWndDlg, LPARAM lParam )
       hwndPage = fpi->hwndPage;
       if( hwndPage )
       {
-         SendMessage( hwndPage, WM_NOTIFY, ( WPARAM ) lParam, ( LPARAM ) &fln );
+         SendMessage( hwndPage, WM_NOTIFY, ( WPARAM ) lParam, ( LPARAM ) & fln );
       }
    }
 
@@ -1393,7 +1387,7 @@ static BOOL FLD_Apply( HWND hWndDlg, LPARAM lParam )
       fpi = ( FLDPAGEINFO * ) hfpi[pFhi->active_page];
       hwndPage = fpi->hwndPage;
 
-      SendMessage( hwndPage, WM_NOTIFY, ( WPARAM ) lParam, ( LPARAM ) &fln );
+      SendMessage( hwndPage, WM_NOTIFY, ( WPARAM ) lParam, ( LPARAM ) & fln );
    }
 
    return TRUE;
@@ -1426,7 +1420,7 @@ static void FLD_Cancel( HWND hWndDlg, LPARAM lParam )
    fln.hdr.idFrom = 0;
    fln.lParam = 0;
 
-   if( SendMessage( hwndPage, WM_NOTIFY, ( WPARAM ) lParam, ( LPARAM ) &fln ) )
+   if( SendMessage( hwndPage, WM_NOTIFY, ( WPARAM ) lParam, ( LPARAM ) & fln ) )
    {
       return;
    }
@@ -1442,7 +1436,7 @@ static void FLD_Cancel( HWND hWndDlg, LPARAM lParam )
 
       if( hwndPage )
       {
-         SendMessage( hwndPage, WM_NOTIFY, ( WPARAM ) lParam, ( LPARAM ) &fln );
+         SendMessage( hwndPage, WM_NOTIFY, ( WPARAM ) lParam, ( LPARAM ) & fln );
       }
    }
 
@@ -1460,7 +1454,7 @@ static void FLD_Cancel( HWND hWndDlg, LPARAM lParam )
    hwndPage = fpi->hwndPage;
    if( hwndPage )
    {
-      SendMessage( hwndPage, WM_NOTIFY, ( WPARAM ) lParam, ( LPARAM ) &fln );
+      SendMessage( hwndPage, WM_NOTIFY, ( WPARAM ) lParam, ( LPARAM ) & fln );
    }
 }
 
@@ -1489,7 +1483,7 @@ static void FLD_Help( HWND hWndDlg )
    fln.hdr.idFrom = 0;
    fln.lParam = 0;
 
-   SendMessage( hwndPage, WM_NOTIFY, 0, ( LPARAM ) &fln );
+   SendMessage( hwndPage, WM_NOTIFY, 0, ( LPARAM ) & fln );
 }
 
 /*-----------------------------------------------------------------
@@ -1628,29 +1622,11 @@ static void FLD_AddBitmap( HWND hWndFolder )
 
    if( i != 0 )
    {
-      himl = ImageList_LoadImage
-         (
-            GetResources(),
-            pfpi->pszTemplate,
-            0,
-            l,
-            CLR_DEFAULT,
-            IMAGE_BITMAP,
-            LR_LOADTRANSPARENT | LR_DEFAULTCOLOR | LR_LOADMAP3DCOLORS
-         );
+      himl = ImageList_LoadImage( GetResources(), pfpi->pszTemplate, 0, l, CLR_DEFAULT, IMAGE_BITMAP, LR_LOADTRANSPARENT | LR_DEFAULTCOLOR | LR_LOADMAP3DCOLORS );
 
       if( himl == NULL )
       {
-         himl = ImageList_LoadImage
-            (
-               GetResources(),
-               pfpi->pszTemplate,
-               0,
-               l,
-               CLR_DEFAULT,
-               IMAGE_BITMAP,
-               LR_LOADTRANSPARENT | LR_LOADFROMFILE | LR_DEFAULTCOLOR | LR_LOADMAP3DCOLORS
-            );
+         himl = ImageList_LoadImage( GetResources(), pfpi->pszTemplate, 0, l, CLR_DEFAULT, IMAGE_BITMAP, LR_LOADTRANSPARENT | LR_LOADFROMFILE | LR_DEFAULTCOLOR | LR_LOADMAP3DCOLORS );
       }
 
       if( himl != NULL )
@@ -1674,27 +1650,11 @@ static void FLD_AddBitmap( HWND hWndFolder )
 
                if( pfpi->hasIcon )
                {
-                  hbmp = ( HBITMAP ) LoadImage
-                     (
-                        GetResources(),
-                        pfpi->pszTemplate,
-                        IMAGE_BITMAP,
-                        cx,
-                        cy,
-                        LR_LOADTRANSPARENT | LR_DEFAULTCOLOR | LR_LOADMAP3DCOLORS
-                     );
+                  hbmp = ( HBITMAP ) LoadImage( GetResources(), pfpi->pszTemplate, IMAGE_BITMAP, cx, cy, LR_LOADTRANSPARENT | LR_DEFAULTCOLOR | LR_LOADMAP3DCOLORS );
 
                   if( hbmp == NULL )
                   {
-                     hbmp = ( HBITMAP ) LoadImage
-                        (
-                           NULL,
-                           pfpi->pszTemplate,
-                           IMAGE_BITMAP,
-                           cx,
-                           cy,
-                           LR_LOADTRANSPARENT | LR_LOADFROMFILE | LR_DEFAULTCOLOR | LR_LOADMAP3DCOLORS
-                        );
+                     hbmp = ( HBITMAP ) LoadImage( NULL, pfpi->pszTemplate, IMAGE_BITMAP, cx, cy, LR_LOADTRANSPARENT | LR_LOADFROMFILE | LR_DEFAULTCOLOR | LR_LOADMAP3DCOLORS );
                   }
                }
 

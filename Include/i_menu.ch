@@ -233,17 +233,17 @@ _DefineNotifyMenu( <(parent)> )
 =>;
 _DefineNotifyMenu( <(parent)> )
 
-#xcommand POPUP <caption> [ NAME <name> ] [ IMAGE <image> ] [ FONT <font> ] ;
+#xcommand POPUP <caption> [ NAME <name> ] [ IMAGE <image> ] [ FONT <font> ] [ ICON <icon> ] ;
 => ;
-_DefineMenuPopup( <caption> , <(name)> , <image> , <font> )
+_DefineMenuPopup( <caption> , <(name)> , <image> , <font> , <icon> )
 
-#xcommand DEFINE POPUP <caption> [ NAME <name> ] [ IMAGE <image> ] [ FONT <font> ] ;
+#xcommand DEFINE POPUP <caption> [ NAME <name> ] [ IMAGE <image> ] [ FONT <font> ] [ ICON <icon> ] ;
 => ;
-_DefineMenuPopup( <caption> , <(name)> , <image> , <font> )
+_DefineMenuPopup( <caption> , <(name)> , <image> , <font> , <icon> )
 
-#xcommand DEFINE MENU POPUP <caption> [ NAME <name> ] [ IMAGE <image> ] [ FONT <font> ] ;
+#xcommand DEFINE MENU POPUP <caption> [ NAME <name> ] [ IMAGE <image> ] [ FONT <font> ] [ ICON <icon> ] ;
 => ;
-_DefineMenuPopup( <caption> , <(name)> , <image> , <font> )
+_DefineMenuPopup( <caption> , <(name)> , <image> , <font> , <icon> )
 
 #xcommand ITEM <caption> [ ACTION <action> ] [ NAME <name> ] [ IMAGE <image> ] [ CHECKMARK <image1> ] [ FONT <font> ] ;
    [ <checked : CHECKED> ] [ MESSAGE <message> ] [ <disabled : DISABLED> ] [ <breakmenu : BREAKMENU> [ <separator : SEPARATOR> ] ] ;

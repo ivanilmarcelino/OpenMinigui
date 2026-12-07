@@ -50,6 +50,12 @@
 // Include custom MiniGUI definitions
 #include <mgdefs.h>
 
+BOOL HMG_DpiGetDesignSize( HWND h, int * pw, int * ph );
+extern int HMG_DpiUnscaleSize( HWND h, int v );
+
+
+#include "hmg_dpi.h"
+
 // Ensure compatibility for specific compilers (MINGW or XCC) with minimum Windows version NT 5.0
 #if ( defined( __MINGW32__ ) || defined( __XCC__ ) ) && ( _WIN32_WINNT < 0x0500 )
 #define _WIN32_WINNT 0x0500
@@ -93,8 +99,13 @@ LPWSTR            AnsiToWide( LPCSTR );                  // Convert ANSI string 
 LPSTR             WideToAnsi( LPWSTR );                  // Convert wide string to ANSI
 #endif
 
+/* DPI helper implemented in c_dpi.c */
+int               HMG_DpiSystemMetric( int nIndex );
+
 // Retrieve application resources
 HINSTANCE         GetResources( void );
+BOOL              HMG_DarkIsOn( void );
+COLORREF          HMG_SysColor( int nIndex );
 
 // Function to get the address of a specified procedure within a DLL
 extern HB_PTRUINT wapi_GetProcAddress( HMODULE hModule, LPCSTR lpProcName );
@@ -537,7 +548,15 @@ HB_FUNC( SETWINDOWTEXTW )
  */
 HB_FUNC( SETWINDOWPOS )
 {
-   hb_retl( SetWindowPos( hmg_par_raw_HWND( 1 ), hmg_par_raw_HWND( 2 ), hb_parni( 3 ), hb_parni( 4 ), hb_parni( 5 ), hb_parni( 6 ), hmg_par_UINT( 7 ) ) );
+   HWND h = hmg_par_raw_HWND( 1 );
+   int  x = hb_parni( 3 );
+   int  y = hb_parni( 4 );
+   int  w = hb_parni( 5 );
+   int  ht = hb_parni( 6 );
+   UINT flags = hmg_par_UINT( 7 );
+
+   HMG_DpiScaleRect( h, &x, &y, &w, &ht, !( flags & SWP_NOMOVE ), !( flags & SWP_NOSIZE ) );
+   hb_retl( SetWindowPos( h, hmg_par_raw_HWND( 2 ), x, y, w, ht, flags ) );
 }
 
 /*
@@ -1183,7 +1202,14 @@ HB_FUNC( GETGRIDVKEY )
  */
 HB_FUNC( MOVEWINDOW )
 {
-   hb_retl( MoveWindow( hmg_par_raw_HWND( 1 ), hb_parni( 2 ), hb_parni( 3 ), hb_parni( 4 ), hb_parni( 5 ), ( HB_ISNIL( 6 ) ? TRUE : hb_parl( 6 ) ) ) );
+   HWND h = hmg_par_raw_HWND( 1 );
+   int  x = hb_parni( 2 );
+   int  y = hb_parni( 3 );
+   int  w = hb_parni( 4 );
+   int  ht = hb_parni( 5 );
+
+   HMG_DpiScaleRect( h, &x, &y, &w, &ht, TRUE, TRUE );
+   hb_retl( MoveWindow( h, x, y, w, ht, ( HB_ISNIL( 6 ) ? TRUE : hb_parl( 6 ) ) ) );
 }
 
 /*
@@ -1202,7 +1228,7 @@ HB_FUNC( MOVEWINDOW )
  */
 HB_FUNC( GETSYSTEMMETRICS )
 {
-   hmg_ret_NINT( GetSystemMetrics( hb_parni( 1 ) ) );
+   hmg_ret_NINT( HMG_DpiSystemMetric( hb_parni( 1 ) ) );
 }
 
 /*
@@ -1231,6 +1257,10 @@ HB_FUNC( GETWINDOWRECT )
       return;
    }
 
+   {
+   int  dw = 0, dh = 0;
+   BOOL hasDes = HMG_DpiGetDesignSize( hwnd, &dw, &dh );
+
    if( HB_ISNUM( 2 ) )
    {
       switch( hb_parni( 2 ) )
@@ -1244,20 +1274,23 @@ HB_FUNC( GETWINDOWRECT )
             break;
 
          case 3:
-            hmg_ret_LONG( rect.right - rect.left );
+            hmg_ret_LONG( hasDes ? dw : HMG_DpiUnscaleSize( hwnd, rect.right - rect.left ) );
             break;
 
          case 4:
-            hmg_ret_LONG( rect.bottom - rect.top );
+            hmg_ret_LONG( hasDes ? dh : HMG_DpiUnscaleSize( hwnd, rect.bottom - rect.top ) );
       }
    }
    else if( HB_ISARRAY( 2 ) )
    {
+      LONG w = hasDes ? ( LONG ) dw : ( LONG ) HMG_DpiUnscaleSize( hwnd, rect.right - rect.left );
+      LONG h = hasDes ? ( LONG ) dh : ( LONG ) HMG_DpiUnscaleSize( hwnd, rect.bottom - rect.top );
       HB_STORVNL( rect.left, 2, 1 );
       HB_STORVNL( rect.top, 2, 2 );
-      HB_STORVNL( rect.right, 2, 3 );
-      HB_STORVNL( rect.bottom, 2, 4 );
+      HB_STORVNL( rect.left + w, 2, 3 );
+      HB_STORVNL( rect.top + h, 2, 4 );
    }
+   } /* hasDes */
 }
 
 /*
@@ -1276,9 +1309,13 @@ HB_FUNC( GETWINDOWRECT )
  */
 HB_FUNC( GETCLIENTRECT )
 {
+   HWND  hwnd = hmg_par_raw_HWND( 1 );
    RECT  rect;
 
-   hb_retl( GetClientRect( hmg_par_raw_HWND( 1 ), &rect ) );
+   hb_retl( GetClientRect( hwnd, &rect ) );
+
+   rect.right  = HMG_DpiUnscaleSize( hwnd, rect.right );
+   rect.bottom = HMG_DpiUnscaleSize( hwnd, rect.bottom );
 
    HB_STORVNL( rect.left, 2, 1 );
    HB_STORVNL( rect.top, 2, 2 );
@@ -2748,6 +2785,15 @@ HB_FUNC( GETTABBRUSH )
    HBITMAP  hBmp;
    HBITMAP  hOldBmp;
    HWND     hWnd = hmg_par_raw_HWND( 1 );
+
+   // Tab pages are drawn in the form colour (c_dark.c, modern tab)
+   if( HMG_DarkIsOn() )
+   {
+      hBrush = CreateSolidBrush( HMG_SysColor( COLOR_3DFACE ) );
+      RegisterResource( hBrush, "BRUSH" );
+      hmg_ret_raw_HBRUSH( hBrush );
+      return;
+   }
 
    // Retrieve the dimensions of the window and create compatible device contexts and bitmaps
    GetWindowRect( hWnd, &rc );

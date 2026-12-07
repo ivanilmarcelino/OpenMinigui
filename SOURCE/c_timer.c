@@ -217,7 +217,7 @@ HB_FUNC( INITTIMER )
 
    if( hwnd && nIDEvent != 0 && uElapse > 0 )
    {
-      UINT_PTR  result = SetTimer( hwnd, nIDEvent, uElapse, ( TIMERPROC ) NULL );
+      UINT_PTR result = SetTimer( hwnd, nIDEvent, uElapse, ( TIMERPROC ) NULL );
 
       if( result )
       {
@@ -228,7 +228,7 @@ HB_FUNC( INITTIMER )
    }
    else
    {
-      hb_errRT_BASE_SubstR( EG_ARG, 1071, NULL, HB_ERR_FUNCNAME, HB_ERR_ARGS_BASEPARAMS );  // Raise error if arguments are invalid
+      hb_errRT_BASE_SubstR( EG_ARG, 1071, NULL, HB_ERR_FUNCNAME, HB_ERR_ARGS_BASEPARAMS );   // Raise error if arguments are invalid
    }
 }
 
@@ -273,6 +273,6 @@ HB_FUNC( KILLTIMER )
    }
    else
    {
-      hb_errRT_BASE_SubstR( EG_ARG, 1071, NULL, HB_ERR_FUNCNAME, HB_ERR_ARGS_BASEPARAMS );  // Raise error if arguments are invalid
+      hb_errRT_BASE_SubstR( EG_ARG, 1071, NULL, HB_ERR_FUNCNAME, HB_ERR_ARGS_BASEPARAMS );   // Raise error if arguments are invalid
    }
 }

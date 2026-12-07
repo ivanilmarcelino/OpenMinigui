@@ -910,7 +910,7 @@ FUNCTION _AddTabControl ( TabName , ControlName , ParentForm , PageNumber , Row 
          _HMG_aControlFontHandle [x] :=  TabName
          _HMG_aControlMiscData1  [x] :=  ParentForm
 
-      ELSEIF t $ "FRAME,CHECKBOX,RADIOGROUP,LABEL"  // JD 07/20/2007
+      ELSEIF t $ "FRAME,CHECKBOX,TOGGLE,RADIOGROUP,LABEL"  // JD 07/20/2007
 
          _HMG_aControlRangeMin  [x] :=  TabName
          _HMG_aControlRangeMax  [x] :=  ParentForm

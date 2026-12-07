@@ -50,10 +50,10 @@
    Functionality:  Provides wrappers for Windows API cursor functions, handling 
                    resource loading, file-based cursors, and Unicode compatibility.
  */
-
 #include <mgdefs.h>
 
 #ifdef UNICODE
+
 /* 
    Function: AnsiToWide
    Purpose: Converts a standard ANSI string to a Wide (Unicode) string.
@@ -73,10 +73,12 @@ HINSTANCE   GetInstance( void );
 HINSTANCE   GetResources( void );
 
 /*-------------------------------------------------------------------------*/
-/* Internal Helper Functions                                               */
-/*-------------------------------------------------------------------------*/
 
+/* Internal Helper Functions                                               */
+
+/*-------------------------------------------------------------------------*/
 #ifdef UNICODE
+
 /*
    Function: GetCursorNameWide
    Purpose: Resolves a Harbour parameter into a Unicode cursor identifier.
@@ -95,7 +97,9 @@ static LPCWSTR GetCursorNameWide( int paramIndex )
       return MAKEINTRESOURCE( hb_parni( paramIndex ) );
    }
 }
+
 #else
+
 /*
    Function: GetCursorNameAnsi
    Purpose: Resolves a Harbour parameter into an ANSI cursor identifier.
@@ -108,7 +112,9 @@ static LPCSTR GetCursorNameAnsi( int paramIndex )
 #endif
 
 /*-------------------------------------------------------------------------*/
+
 /* Harbour API Wrappers                                                    */
+
 /*-------------------------------------------------------------------------*/
 
 /*
@@ -131,7 +137,7 @@ HB_FUNC( LOADCURSOR )
 #else
    LPCWSTR  lpCursorName = GetCursorNameWide( 2 );
    hmg_ret_raw_HANDLE( LoadCursor( hInstance, lpCursorName ) );
-   
+
    // Clean up temporary wide string if one was allocated by AnsiToWide
    if( HB_ISCHAR( 2 ) && lpCursorName )
    {
@@ -155,6 +161,7 @@ HB_FUNC( LOADCURSORFROMFILE )
    {
       hb_xfree( ( TCHAR * ) lpFileName );
    }
+
 #else
    hmg_ret_raw_HANDLE( LoadCursorFromFile( ( LPCSTR ) hb_parc( 1 ) ) );
 #endif
@@ -186,6 +193,7 @@ HB_FUNC( FILECURSOR )
    {
       hb_xfree( ( TCHAR * ) lpFileName );
    }
+
 #else
    hmg_ret_raw_HANDLE( SetCursor( LoadCursorFromFile( ( LPCSTR ) hb_parc( 1 ) ) ) );
 #endif
@@ -226,6 +234,7 @@ HB_FUNC( SETWINDOWCURSOR )
       {
          hb_xfree( ( void * ) lpFile );
       }
+
 #else
       ch = LoadCursorFromFile( hb_parc( 2 ) );
 #endif
@@ -269,7 +278,7 @@ static HCURSOR LoadHandCursor( void )
 HB_FUNC( CURSORHAND )
 {
    HCURSOR  hCursor = LoadHandCursor();
-   
+
    // Fallback to standard arrow if hand cursor cannot be loaded
    if( !hCursor )
    {
@@ -291,6 +300,7 @@ HB_FUNC( SETHANDCURSOR )
    if( hCursor )
    {
       HWND  hWnd = hmg_par_raw_HWND( 1 );
+
       // Update the class cursor so the hand appears whenever the mouse enters this window
       hmg_ret_L( SetClassLongPtr( hWnd, GCLP_HCURSOR, ( LONG_PTR ) hCursor ) != 0 );
    }

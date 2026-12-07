@@ -3640,6 +3640,10 @@ METHOD Destroy() CLASS TSBrowse
 
    DEFAULT ::lDestroy := .F.
 
+   // Unregister before cleanup and before hWnd is cleared.
+   // DelVars() is idempotent and removes all entries for this object.
+   ::DelVars( ::hWnd )
+
    IF ::uBmpSel != NIL .AND. ::lDestroy
       DeleteObject( ::uBmpSel )
    ENDIF

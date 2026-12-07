@@ -220,12 +220,10 @@ HB_FUNC( GETDLGITEMTEXT )
    int   iLen = hb_parni( 3 );
    TCHAR *cText = ( TCHAR * ) hb_xgrab( ( iLen + 1 ) * sizeof( TCHAR ) );
 
-   GetDlgItemText
-   (
-      hmg_par_raw_HWND( 1 ),              // handle of dialog box
-      hb_parni( 2 ),                      // identifier of control
-      ( LPTSTR ) cText,                   // address of buffer for text
-      iLen                                // maximum size of string
+   GetDlgItemText( hmg_par_raw_HWND( 1 ), // handle of dialog box
+   hb_parni( 2 ), // identifier of control
+   ( LPTSTR ) cText, // address of buffer for text
+   iLen // maximum size of string
    );
 #ifndef UNICODE
    hb_retc( cText );
@@ -247,12 +245,10 @@ HB_FUNC( GETEDITTEXT )
    USHORT   iLen = ( USHORT ) SendMessage( GetDlgItem( hDlg, id ), WM_GETTEXTLENGTH, 0, 0 );
    TCHAR    *cText = ( TCHAR * ) hb_xgrab( ( iLen + 2 ) * sizeof( TCHAR ) );
 
-   GetDlgItemText
-   (
-      hDlg,                               // handle of dialog box
-      id,                                 // identifier of control
-      ( LPTSTR ) cText,                   // address of buffer for text
-      iLen + 1                            // maximum size of string
+   GetDlgItemText( hDlg, // handle of dialog box
+   id, // identifier of control
+   ( LPTSTR ) cText, // address of buffer for text
+   iLen + 1 // maximum size of string
    );
 #ifndef UNICODE
    hb_retc( cText );

@@ -44,7 +44,6 @@
     Copyright 2001-2021 Alexander S.Kresin <alex@kresin.ru>
 
    ---------------------------------------------------------------------------*/
-
 #include <mgdefs.h>                    // Include Minigui definitions
 #include <commctrl.h>                  // Include for common control functionalities
 

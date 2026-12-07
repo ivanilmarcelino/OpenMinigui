@@ -49,6 +49,11 @@
 #include <commctrl.h>
 
 #include "hbapiitm.h"
+
+/* Per-monitor DPI (c_dpi.c) */
+extern int HMG_DpiScaleSize( HWND h, int v );
+extern int HMG_DpiUnscaleSize( HWND h, int v );
+
 #include "hbapierr.h"
 
 #ifdef __XHARBOUR__
@@ -548,7 +553,7 @@ HB_FUNC( INITLISTVIEWCOLUMNS )
    for( i = 0; i < nCols; i++ )
    {
       col.fmt = hb_arrayGetNI( aJustify, i + 1 );
-      col.cx = hb_arrayGetNI( aWidths, i + 1 );
+      col.cx = HMG_DpiScaleSize( hWnd, hb_arrayGetNI( aWidths, i + 1 ) );
 
 #ifndef UNICODE
       lpText = ( char * ) hb_arrayGetCPtr( aCols, i + 1 );
@@ -864,7 +869,7 @@ HB_FUNC( LISTVIEWSETITEM )
  */
 static TCHAR *GetLVItemText( HWND hListView, int iItem, int iSubItem )
 {
-   LV_ITEM  lvi = {0};
+   LV_ITEM  lvi = { 0 };
    TCHAR    *lpText = NULL;
    int      nLen = 32;
    int      nRes;
@@ -880,7 +885,7 @@ static TCHAR *GetLVItemText( HWND hListView, int iItem, int iSubItem )
       lvi.pszText = lpText;
       lvi.cchTextMax = nLen;
 
-      nRes = ( int ) SendMessage( hListView, LVM_GETITEMTEXT, ( WPARAM ) iItem, ( LPARAM ) &lvi );
+      nRes = ( int ) SendMessage( hListView, LVM_GETITEMTEXT, ( WPARAM ) iItem, ( LPARAM ) & lvi );
    }
    while( nRes >= nLen - 1 );
 
@@ -1697,7 +1702,7 @@ HB_FUNC( LISTVIEW_ADDCOLUMN )
    hb_itemCopy( pValue, hb_param( 4, HB_IT_STRING ) );
 
    COL.mask = LVCF_WIDTH | LVCF_TEXT | LVCF_FMT | LVCF_SUBITEM;
-   COL.cx = hb_parni( 3 );
+   COL.cx = HMG_DpiScaleSize( hwnd, hb_parni( 3 ) );
 #ifndef UNICODE
    lpText = ( char * ) hb_itemGetCPtr( pValue );
 #else
@@ -1772,7 +1777,7 @@ HB_FUNC( LISTVIEW_GETCOLUMNWIDTH )
    HWND  hWnd;
 
    hWnd = hmg_par_raw_HWND( 1 );
-   hmg_ret_NINT( ListView_GetColumnWidth( hWnd, hb_parni( 2 ) ) );
+   hmg_ret_NINT( HMG_DpiUnscaleSize( hWnd, ListView_GetColumnWidth( hWnd, hb_parni( 2 ) ) ) );
 }
 
 /*
@@ -1798,7 +1803,7 @@ HB_FUNC( LISTVIEW_SETCOLUMNWIDTH )        // (JK) HMG Experimental Build 6
 
    hWnd = hmg_par_raw_HWND( 1 );
 
-   hb_retl( ListView_SetColumnWidth( hWnd, hb_parni( 2 ), hb_parni( 3 ) ) );
+   hb_retl( ListView_SetColumnWidth( hWnd, hb_parni( 2 ), HMG_DpiScaleSize( hWnd, hb_parni( 3 ) ) ) );
 }
 
 /*
@@ -2131,27 +2136,11 @@ HB_FUNC( LISTVIEW_SETSORTHEADER )
       {
          if( nType > 0 )
          {
-            hdItem.hbm = ( HBITMAP ) LoadImage
-               (
-                  GetInstance(),
-                  TEXT( "MINIGUI_GRID_ASC" ),
-                  IMAGE_BITMAP,
-                  0,
-                  0,
-                  LR_LOADTRANSPARENT | LR_DEFAULTCOLOR | LR_LOADMAP3DCOLORS
-               );
+            hdItem.hbm = ( HBITMAP ) LoadImage( GetInstance(), TEXT( "MINIGUI_GRID_ASC" ), IMAGE_BITMAP, 0, 0, LR_LOADTRANSPARENT | LR_DEFAULTCOLOR | LR_LOADMAP3DCOLORS );
          }
          else
          {
-            hdItem.hbm = ( HBITMAP ) LoadImage
-               (
-                  GetInstance(),
-                  TEXT( "MINIGUI_GRID_DSC" ),
-                  IMAGE_BITMAP,
-                  0,
-                  0,
-                  LR_LOADTRANSPARENT | LR_DEFAULTCOLOR | LR_LOADMAP3DCOLORS
-               );
+            hdItem.hbm = ( HBITMAP ) LoadImage( GetInstance(), TEXT( "MINIGUI_GRID_DSC" ), IMAGE_BITMAP, 0, 0, LR_LOADTRANSPARENT | LR_DEFAULTCOLOR | LR_LOADMAP3DCOLORS );
          }
 
          hdItem.fmt |= HDF_BITMAP;
